@@ -126,6 +126,6 @@ public class Main_ruben {
 		}
 		
 		return resultado;
-	}//fin metodo
+	}//fin método
 	
 }//fin class
