@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <link rel="stylesheet" href="Style.css">
+</head>
+<body>
+    <header id="header2">
+        <h2>
+            REALIZACIÓN DEL PROGRAMA
+        </h2>
+        <p>
+            Nombre del programa
+        </p>
+    </header>
+    <main>
+        <section">
+            <section id="section2">
+                <img src="1a39d2a8-9b1f-4812-8ee4-fd2786923fcf.webp">
+            </section>
+            </section>
+                <section id="section3">
+                <h2>
+                    La idea
+                </h2>
+                <p>
+                    Porqué elegimos el programa
+                    Que resuelve el programa
+                </p>
+            </section>
+        <section id="section4">
+            <h2>
+                ¿Cómo funciona?
+            </h2>
+        </section>
+        <section id="section5">
+            <div class="formatosection5">
+                <h2>1</h2>
+                <h3>Entrada</h3>
+                <p>OIEHJDOIJDJDJIDJD</p>
+                </div>
+            <div class="formatosection5">
+                <h2>2</h2>
+                <h3>Proceso</h3>
+                <p>OIEHJDOIJDJDJIDJD</p>
+            </div>
+            <div class="formatosection5">
+                <h2>3</h2>
+                <h3>Resultado</h3>
+                <p>OIEHJDOIJDJDJIDJD</p>
+            </div>
+        </section>
+
+        <section id="section6">
+            <h2>
+                Características
+            </h2>
+            <section class="section7">
+                <h3>
+                    Característica 1
+                </h3>
+                <p>
+                    dhjdhdhdhud
+                </p>
+            </section>
+            <section class="section8">
+                <h3>
+                    Característica 2
+                </h3>
+                <p>
+                    dhjdhdhdhud
+                </p>
+            </section>
+        </section>
+    </main>
+
+    <footer >
+        <div id="footer2">
+            <a href="Refactorizazcion.html">Ver refactorización</a>
+        </div>
+
+       <div id="footer3">
+            <a href="PresentacionProyecto.html">Volver al inicio</a>
+        </div>
+    </footer>
+    
+</body>
+</html>
