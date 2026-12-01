@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Document</title>
-    <link rel="stylesheet" href="Style.css">
+    <link rel="stylesheet" href="../Style.css">
 </head>
 <body>
     <header id="header2">
@@ -78,11 +78,11 @@
 
     <footer >
         <div id="footer2">
-            <a href="Refactorizazcion.html">Ver refactorización</a>
+            <a href="HTMLRefactorizazcion.html">Ver refactorización</a>
         </div>
 
        <div id="footer3">
-            <a href="PresentacionProyecto.html">Volver al inicio</a>
+            <a href="../index.html">Volver al inicio</a>
         </div>
     </footer>
     
