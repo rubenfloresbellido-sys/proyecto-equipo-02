@@ -19,8 +19,59 @@ public class Main {
 		  boolean repetir:true;
 
 		  do{
-		Syso
-	        
+			System.out.println("CARTA DEL RESTAURANTE");
+            System.out.println("1. Patatas bravas");
+            System.out.println("2. Croquetas");
+            System.out.println("3. Paella");
+            System.out.println("4. Solomillo");
+            System.out.println("5. Flamenquin");
+            System.out.println("6. Tarta de queso");
+            System.out.println("7. Refresco");
+            System.out.println("0. Salir");
 
-}
+            System.out.println("Elige un producto:");
+
+            opcion = Integer.parseInt(entrada.readLine());
+
+            switch (opcion) {
+
+                case 1:
+                    p1.printAll();
+                    break;
+
+                case 2:
+                    p2.printAll();
+                    break;
+
+                case 3:
+                    p3.printAll();
+                    break;
+
+                case 4:
+                    p4.printAll();
+                    break;
+
+                case 5:
+                    p5.printAll();
+                    break;
+
+                case 6:
+                    p6.printAll();
+                    break;
+
+                case 7:
+                    p7.printAll();
+                    break;
+
+                case 0:
+                    repetir = false;
+                    System.out.println("Gracias por visitar nuestro restaurante.");
+                    break;
+
+                default:
+                    System.out.println("Opcion no valida.");
+            }
+
+        } while (repetir);
+    }
 }
