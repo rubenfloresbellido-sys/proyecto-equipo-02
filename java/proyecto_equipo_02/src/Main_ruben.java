@@ -7,6 +7,7 @@ public class Main_ruben {
 	public static void main(String[] args) throws NumberFormatException, IOException {
 	
 		BufferedReader entrada = new BufferedReader (new InputStreamReader (System.in));
+		
 		CodigoLimpio_ruben comidas [] = new CodigoLimpio_ruben [5];
 		CodigoLimpio_ruben pedido [] = new CodigoLimpio_ruben [20];
 		int cantidadesPedido[]= new int[20];
