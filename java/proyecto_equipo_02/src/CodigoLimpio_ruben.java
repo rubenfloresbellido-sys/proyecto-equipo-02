@@ -6,14 +6,14 @@ public class CodigoLimpio_ruben {
 	private String nombre;
 	private int cantidad;
 	private String categoria;
-	private static double IVA;
-	private boolean disponible=false;
+	private static double Iva;
 	private double precioProducto;
 	
-	//Constructor
+	//Constructor vacío
 	public CodigoLimpio_ruben() {
 	this.codigo=0;
 	this.nombre="";
+	this.cantidad=0;
 	this.categoria="";
 	this.precioProducto=0;
 	}
@@ -23,9 +23,11 @@ public class CodigoLimpio_ruben {
 		this.codigo=codigo;
 		this.nombre=nombre;
 		this.cantidad=cantidad;
+		this.categoria = "";
 		this.precioProducto=precioProducto;
 	}
-	
+
+	//Getters y setters
 	public int getCodigo() {
 		return codigo;
 	}
@@ -48,23 +50,6 @@ public class CodigoLimpio_ruben {
 	public void setCategoria(String categoria) {
 		this.categoria = categoria;
 	}
-	
-	public static double getX() {
-		return IVA;
-	}
-
-	public static void setX(double IVA) {
-		CodigoLimpio_ruben.IVA = IVA;
-	}
-
-	
-	public static double getIVA() {
-		return IVA;
-	}
-
-	public static void setIVA(double iVA) {
-		IVA = iVA;
-	}
 
 	public double getPrecioProducto() {
 		return precioProducto;
@@ -74,6 +59,14 @@ public class CodigoLimpio_ruben {
 		this.precioProducto = precioProducto;
 	}
 	
+	public static double getIva() {
+		return Iva;
+	}
+
+	public static void setIva(double Iva) {
+		CodigoLimpio_ruben.Iva = Iva;
+	}
+
 	public int getCantidad() {
 		return cantidad;
 	}
@@ -81,15 +74,7 @@ public class CodigoLimpio_ruben {
 	public void setCantidad(int cantidad) {
 		this.cantidad = cantidad;
 	}
-
-	public boolean isDisponible() {
-		return disponible;
-	}
-
-	public void setDisponible(boolean disponible) {
-		this.disponible = disponible;
-	}
-
+	
 	//Método que vea si está disponible
 	public Boolean ProductoDisponible () {
 		if (cantidad<=0) {
