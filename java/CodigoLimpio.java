@@ -1,118 +1,93 @@
-package ejercicios;
+package Entorno;
 
 public class CodigoLimpio {
 
+	//Atributos
+		private int codigo;
+		private String nombre;
+		private int cantidad;
+		private static double Iva;
+		private boolean disponible=false;
+		private double precioProducto;
+		
+		//Constructor vacío
+		public CodigoLimpio() {
+		this.codigo=0;
+		this.nombre="";
+		this.cantidad=0;
+		this.precioProducto=0;
+		}
+		
+		//Constructor completo
+		public CodigoLimpio(int codigo,String nombre, int cantidad, double precioProducto) {
+			this.codigo=codigo;
+			this.nombre=nombre;
+			this.cantidad=cantidad;
+			this.precioProducto=precioProducto;
+		}
 
+		//Getters y setters
+		public int getCodigo() {
+			return codigo;
+		}
+		
+		public void setCodigo(int codigo) {
+			this.codigo = codigo;
+		}
+		
+		public String getNombre() {
+			return nombre;
+		}
+		public void setNombre(String nombre) {
+			this.nombre = nombre;
+		}
 
-    // Atributos
+		public double getPrecioProducto() {
+			return precioProducto;
+		}
 
-    private int codigo;
-    private String nombre;
-    private String categoria;
-    private double x;
-    private boolean disponible;
+		public void setPrecioProducto(double precioProducto) {
+			this.precioProducto = precioProducto;
+		}
+		
+		public static double getIva() {
+			return Iva;
+		}
 
-    // Constructor predeterminado
+		public static void setIva(double Iva) {
+			CodigoLimpio.Iva = Iva;
+		}
 
-    public CodigoLimpio() {
-        this.codigo = 0;
-        this.nombre = "";
-        this.categoria = "";
-        this.x = 0;
-        this.disponible = true;
-    }
+		public int getCantidad() {
+			return cantidad;
+		}
 
-    // Constructor con codigo
+		public void setCantidad(int cantidad) {
+			this.cantidad = cantidad;
+		}
+		
+		public boolean isDisponible() {
+			return disponible;
+		}
 
-    public CodigoLimpio(int codigo) {
-        this.codigo = codigo;
-        this.nombre = "";
-        this.categoria = "";
-        this.x = 0;
-        this.disponible = true;
-    }
-
-    // Constructor completo
-
-    public CodigoLimpio(int codigo, String nombre,
-            String categoria, double x, boolean disponible) {
-
-        this.codigo = codigo;
-        this.nombre = nombre;
-        this.categoria = categoria;
-        this.x = x;
-        this.disponible = disponible;
-    }
-
-    // Getters y setters
-
-    public int getCodigo() {
-        return this.codigo;
-    }
-
-    public void setCodigo(int codigo) {
-        this.codigo = codigo;
-    }
-
-    public String getNombre() {
-        return this.nombre;
-    }
-
-    public void setNombre(String nombre) {
-        this.nombre = nombre;
-    }
-
-    public String getCategoria() {
-        return this.categoria;
-    }
-
-    public void setCategoria(String categoria) {
-        this.categoria = categoria;
-    }
-
-    public double getX() {
-        return this.x;
-    }
-
-    public void setX(double x) {
-        this.x = x;
-    }
-
-    public boolean isDisponible() {
-        return this.disponible;
-    }
-
-    public void setDisponible(boolean disponible) {
-        this.disponible = disponible;
-    }
-
-    // Calcular precio con IVA
-
-    public double calcularPrecio() {
-        return this.x + (this.x * 0.10);
-    }
-
-    // Mostrar informacion basica
-
-    public void println() {
-        System.out.println("Producto: " + this.nombre);
-        System.out.println("Categoria: " + this.categoria);
-    }
-
-    // Mostrar toda la informacion
-
-    public void printAll() {
-
-        System.out.println("Codigo: " + this.codigo);
-        System.out.println("Producto: " + this.nombre);
-        System.out.println("Categoria: " + this.categoria);
-        System.out.println("Precio sin IVA: " + this.x);
-        System.out.println("Disponible: " + this.disponible);
-        System.out.println("Precio con IVA: " + this.calcularPrecio() + " euros");
-
-    }   
-    }
-
+		public void setDisponible(boolean disponible) {
+			this.disponible = disponible;
+		}
+		
+		
+		//Métodos
+		public Boolean ProductoDisponible () {
+			if (cantidad<=0) {
+				disponible=false;
+			}else {
+				disponible=true;
+			}
+			return (disponible);
+		}
 	
-
-
+		public String toString () {
+			return codigo+" " + nombre+ 
+					"\nPrecio: "+precioProducto+"€\n"
+					+"Cantidad restante: "+cantidad+"\n";
+		}
+	}
