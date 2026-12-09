@@ -41,17 +41,23 @@
             <div class="formatosection5">
                 <h2>1</h2>
                 <h3>Entrada</h3>
-                <p>OIEHJDOIJDJDJIDJD</p>
+                <p>
+                    El cliente crea una cuenta o inicia sesión con su DNI y elige los platos de la carta por su número.
+                </p>
                 </div>
             <div class="formatosection5">
                 <h2>2</h2>
                 <h3>Proceso</h3>
-                <p>OIEHJDOIJDJDJIDJD</p>
+                <p>
+                    La app comprueba que quede stock, suma los precios y ofrece usar el descuento guardado, si lo hay.
+                </p>
             </div>
             <div class="formatosection5">
                 <h2>3</h2>
                 <h3>Resultado</h3>
-                <p>OIEHJDOIJDJDJIDJD</p>
+                <p>
+                    Se genera el ticket con el desglose y el total, y el pedido queda guardado en el historial del cliente.
+                </p>
             </div>
         </section>
 
@@ -61,21 +67,101 @@
             </h2>
             <section class="section7">
                 <h3>
-                    Característica 1
+                    Característica 1: Control de stock
                 </h3>
                 <p>
-                    dhjdhdhdhud
+                    Cada plato tiene unidades limitadas que se descuentan con cada pedido. Si se agota, la app no permite pedirlo             
                 </p>
             </section>
             <section class="section8">
                 <h3>
-                    Característica 2
+                    Característica 2: Descuento por fidelidad
                 </h3>
                 <p>
-                    dhjdhdhdhud
+                    Con un pedido de 20 €, 40 € o 60 € ganas un 5 %, 10 % o 15 % de descuento para el siguiente.
                 </p>
             </section>
+            <section class="section9">
+                <h3>Característica 3: Cuentas e historial
+                </h3>
+                <p>
+                    Cada cliente tiene su cuenta con DNI y guarda el ticket de todos sus pedidos para consultarlos cuando quiera
+                </p>
+            </section>
+            <ssection class="section9_2">
+                <h3>Característica 4: Carta completa</h3>
+                <p>
+                    Quince platos y bebidas, con su precio y las existencias restantes siempre visibles al pedir.
+                </p>
+            </ssection>
         </section>
+
+  <section class="estructura">
+    <h2>Estructura del proyecto</h2>
+
+    <div class="paso">
+        <div class="paso-num">1</div>
+        <p class="paso-rol">Clase principal</p>
+        <h3>AppRestaurante</h3>
+        <p>Controla el flujo del programa: muestra los menús, gestiona el inicio de sesión y toma el pedido.</p>
+
+        <div id="metodos">
+            <p>
+                crearCuenta()
+            </p>
+            <p>
+                iniciarSesion()
+            </p>
+            <p>
+                hacerPedido()
+            </p>
+            <p>
+                mostrarTodosLosPedidos()
+            </p>
+        </div>
+     
+    </div>
+
+    <div class="paso">
+        <div class="paso-num">2</div>
+        <p class="paso-rol">Clase de datos</p>
+        <h3>ClienteRefactorizado</h3>
+        <p>Guarda los datos del cliente, su historial de pedidos y el descuento que ha ganado.</p>
+
+        <div id="metodos">
+            <p>
+                añadirPedido()
+            </p>
+            <p>
+                guardarDescuento()
+            </p>
+            <p>
+                usarDescuento()
+            </p>
+            
+        </div>
+    </div>
+
+    <div class="paso">
+        <div class="paso-num">3</div>
+        <p class="paso-rol">Clase de datos</p>
+        <h3>Plato</h3>
+        <p>Representa cada producto de la carta con su precio y sus existencias disponibles.</p>
+
+          <div id="metodos">
+            <p>
+                hayStock()
+            </p>
+            <p>
+                restarUnidad()
+            </p>
+            <p>
+                toString()
+            </p>
+            
+        </div>
+    </div>
+</section>
     </main>
 
     <footer >
