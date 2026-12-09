@@ -1,7 +1,7 @@
 * {
     margin: 0px;
     padding: 0px;
-    box-sizing: border-box;    /* el padding y el borde ya no suman ancho extra */
+    box-sizing: border-box;
 }
 
 body {
@@ -11,35 +11,40 @@ body {
 #header1 {
     background-color: #1B2A4A;
     color: white;
-    padding-bottom: 180px;
-    min-height: 330px;         /* antes 150px + 180px de padding */
+    display: flex;
+    padding-bottom: 40px;
+    min-height: 330px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
 }
 
-h4 {
-    top: 0px;
+#header1 h4 {
     font-size: 25px;
-    position: absolute;
     margin-left: 20px;
     margin-top: 20px;
-    font-family: 'Franklin Gothic Medium',
-    'Arial Narrow', Arial, sans-serif;
+    font-family: 'Franklin Gothic Medium', 'Arial Narrow', Arial, sans-serif;
 }
 
 #barra {
-    right: 20px;
-    top: 15px;
-    position: absolute;
-    font-size: 20px;
+    position: static;      
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin: 20px 0 0;
+    padding: 0 10px;
+    font-size: 15px;
 }
 
 #barra a {
     text-decoration: none;
     color: white;
-    margin: 25px;
-    font-family: Arial, Helvetica, sans-serif;
-    padding: 10px;
+    margin: 0;
+    padding: 8px 14px;
+    border: 1px solid #67E8F9;
+    border-radius: 30px;
 }
 
 #barra a:hover {
@@ -50,16 +55,14 @@ h4 {
 }
 
 #header1 h1 {
-    position: relative;
-    top: 130px;
+    margin-top: 80px;
     margin-left: 20px;
-    font-size: 45px;
+    font-size: clamp(26px, 5vw, 45px);
     font-family: Verdana, Geneva, Tahoma, sans-serif;
 }
 
 #header1 h3 {
-    position: relative;
-    top: 230px;
+    margin-top: 60px;
     font-size: 20px;
     font-family: Verdana, Geneva, Tahoma, sans-serif;
     margin-left: 20px;
@@ -67,26 +70,27 @@ h4 {
 }
 
 #section1 {
-    width: min(90%, 1700px);   /* ancho flexible con un máximo */
-    margin: 50px auto 0;       /* centrado */
+    width: min(90%, 1700px);
+    margin: 50px auto 0;
     background-color: #F8F7F4;
-    padding: 30px;
+    padding: clamp(15px, 3vw, 30px);
     color: white;
     box-shadow: 0px 8px 20px rgba(22, 78, 99, 0.35);
     border-left: 10px solid #1B3B2B;
+    margin-bottom: 50px;
 }
 
 #section1 p {
     margin: 20px;
     color: #1B2A4A;
-    border-top: 1px solid #1B2A4A;
     padding-top: 40px;
+    font-size: 20px;
 }
 
 #section1 h2 {
     margin: 10px;
     margin-bottom: 30px;
-    font-size: 30px;
+    font-size: clamp(20px, 4vw, 30px);
     background-color: #1B2A4A;
     padding: 15px;
     border-radius: 30px;
@@ -94,11 +98,28 @@ h4 {
     font-family: Verdana, Geneva, Tahoma, sans-serif;
 }
 
+#section1 h4 {
+    position: static;
+    width: fit-content;
+    margin: 35px 20px 0;
+    padding-bottom: 6px;
+    border-bottom: 3px solid #C9A84C;
+    color: #1B2A4A;
+    font-size: 24px;
+    font-family: Verdana, Geneva, Tahoma, sans-serif;
+}
+
+#section1 h4 + p {
+    margin-top: 12px;
+    padding-top: 0;
+    border-top: none;
+}
+
 /*Fin presentación del programa.*/
 
 /*Comienzo Realizacion del programa*/
 #header2 {
-    padding: 60px;
+    padding: clamp(30px, 5vw, 60px) 15px;
     background-color: #1B2A4A;
     width: 100%;
     text-align: center;
@@ -106,8 +127,9 @@ h4 {
 }
 
 #header2 h2 {
-    font-size: 50px;
+    font-size: clamp(26px, 6vw, 50px);
     text-shadow: 2px 2px 2px gray;
+    overflow-wrap: anywhere;
 }
 
 #header2 p {
@@ -116,14 +138,12 @@ h4 {
     color: #C9A84C;
 }
 
-
-
 #section3 {
     background-color: white;
-    padding: 50px;
-    margin: 100px;
+    padding: clamp(25px, 4vw, 50px);
+    margin: 100px 5vw;
     border-left: 10px solid #1B3B2B;
-    width: 800px;
+    width: min(800px, 45%);
 }
 
 #section3 h2 {
@@ -132,7 +152,7 @@ h4 {
     color: white;
     width: fit-content;
     border-radius: 30px;
-    font-size: 40px;
+    font-size: clamp(24px, 4vw, 40px);
 }
 
 #section3 p {
@@ -140,23 +160,24 @@ h4 {
     color: #1B2A4A;
 }
 
-
 #section2 {
     float: right;
     width: 40%;
-    margin-right: 100px;
+    margin-right: 5vw;
 }
 
 #section2 img {
     display: block;
-    width: 100%;               /* 100% de la sección, es decir, del 40% */
+    width: 100%;
     height: 240px;
     border: 5px solid #1B3B2B;
 }
+
 #section4 {
+    clear: both;
     text-align: center;
     color: #1B3B2B;
-    font-size: 30px;
+    font-size: clamp(20px, 4vw, 30px);
 }
 
 #section5 {
@@ -169,7 +190,7 @@ h4 {
 
 .formatosection5 {
     flex: 1 1 220px;
-    margin: 40px;
+    margin: 40px 20px;
     text-align: center;
 }
 
@@ -195,7 +216,6 @@ h4 {
     font-size: 15px;
 }
 
-/* Las dos tarjetas de características, una al lado de la otra */
 #section6 {
     display: flex;
     flex-wrap: wrap;
@@ -205,22 +225,22 @@ h4 {
 }
 
 #section6 h2 {
-    width: 100%;               /* el título ocupa toda la primera fila */
+    width: 100%;
     text-align: center;
-    font-size: 40px;
+    font-size: clamp(26px, 5vw, 40px);
     color: #1B3B2B;
     margin-top: 30px;
 }
 
 .section7,
 .section8 {
-    flex: 1 1 400px;
+    flex: 1 1 min(400px, 100%);
     background-color: white;
-    padding: 35px;
+    padding: clamp(15px, 4vw, 35px);
     border-top: 10px solid #1B3B2B;
     color: #172554;
     background-repeat: no-repeat;
-    background-position: 55px 20px;   /* icono siempre en el mismo sitio */
+    background-position: 55px 20px;
     background-size: 45px;
 }
 
@@ -234,10 +254,10 @@ h4 {
 
 .section7 h3,
 .section8 h3 {
-    font-size: 30px;
+    font-size: clamp(22px, 4vw, 30px);
     margin: 20px;
     padding-bottom: 20px;
-    padding-top: 20px;
+    padding-top: 40px;
 }
 
 .section7 p,
@@ -247,11 +267,14 @@ h4 {
 }
 
 #footer2,
-#footer3 {
+#footer3,
+#footer4,
+#footer5 {
     text-align: center;
     background-color: #1B3B2B;
     width: fit-content;
-    min-width: 280px;
+    min-width: min(280px, 90%);
+    max-width: 90%;
     margin: 40px auto;
     padding: 20px;
     color: white;
@@ -259,8 +282,10 @@ h4 {
 }
 
 #footer2 a,
-#footer3 a {
-    font-size: 25px;
+#footer3 a,
+#footer4 a,
+#footer5 a {
+    font-size: clamp(18px, 4vw, 25px);
     transition: font-size 0.2s ease, padding 0.2s ease;
     text-decoration: none;
     color: white;
@@ -268,8 +293,14 @@ h4 {
 
 #footer2 a:hover,
 #footer3 a:hover {
-    font-size: 30px;
+    font-size: clamp(20px, 5vw, 30px);
     padding: 15px;
+}
+
+#footer4 a:hover,
+#footer5 a:hover {
+    font-size: clamp(20px, 5vw, 30px);
+    padding: 20px;
 }
 
 /*Fin Realización del programa.*/
@@ -277,16 +308,17 @@ h4 {
 /*Comienzo de Refactorización del programa.*/
 
 #header3 {
-    padding: 60px;
+    padding: clamp(30px, 5vw, 60px) 15px;
     background-color: #1B2A4A;
     width: 100%;
 }
 
 #header3 h2 {
-    font-size: 50px;
+    font-size: clamp(26px, 6vw, 50px);
     text-align: center;
     color: white;
     text-shadow: 2px 2px 2px gray;
+    overflow-wrap: anywhere;
 }
 
 #section10 {
@@ -296,11 +328,10 @@ h4 {
     margin: 2vw auto;
 }
 
-/* Cada columna ocupa la mitad */
 #section11,
 #section12 {
     flex: 1;
-    min-width: 0;              /* permite que se encojan */
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -310,8 +341,10 @@ h4 {
 }
 
 #section11 h2,
-#section12 h2 {
-    font-size: clamp(14px, 3.5vw, 50px);
+#section12 h2,
+#section13 h2 {
+    text-align: center;
+    font-size: clamp(20px, 3.5vw, 50px);
     padding: clamp(6px, 1.5vw, 25px);
     margin: 0 0 clamp(15px, 3vw, 50px);
     font-family: 'Trebuchet MS', Arial, sans-serif;
@@ -325,7 +358,7 @@ h4 {
 #section12 img {
     width: 90%;
     height: auto;
-    margin-top: auto;          /* alinea las imágenes aunque un título ocupe más líneas */
+    margin-top: auto;
 }
 
 #section13 {
@@ -335,40 +368,130 @@ h4 {
     width: min(60%, 1200px);
 }
 
-#section13 h2 {
-    text-align: center;
-    font-size: clamp(14px, 3.5vw, 50px);
-    padding: clamp(6px, 1.5vw, 25px);
-    margin: 0 0 clamp(15px, 3vw, 50px);
-    font-family: 'Trebuchet MS', Arial, sans-serif;
-    color: #1B3B2B;
-    background-color: white;
-    box-shadow: 0 0 10px grey;
-    text-shadow: 4px 4px 5px #D1D5DB;
+
+/* ===== MÓVILES ===== */
+/* ===== AJUSTE PARA 600px ===== */
+@media (min-width: 481px) and (max-width: 700px) {
+    #header1 {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    #header1 h4 {
+        width: auto;
+        margin: 20px 0 0 10px;
+        font-size: 14px;
+    }
+
+    #header1 #barra {
+        position: static;
+        display: flex;
+        flex-wrap: nowrap;
+        width: auto;
+        margin: 20px 6px 0 auto;
+        padding: 0;
+        gap: 2px;
+        font-size: 12px;
+    }
+
+    #header1 #barra a {
+        flex: none;
+        margin: 0;
+        padding: 6px;
+        border: none;
+        white-space: nowrap;
+    }
 }
 
-#footer4,
-#footer5 {
-    text-align: center;
-    background-color: #1B3B2B;
-    width: fit-content;
-    min-width: 380px;
-    margin: 40px auto;
-    padding: 20px;
-    color: white;
-    border-radius: 30px;
+@media (min-width: 701px) and (max-width: 1599px) {
+    #header1 {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-content: flex-start;
+        align-items: center;
+    }
+
+    #header1 h4 {
+        width: auto;
+        margin: 20px 0 0 20px;
+        font-size: 22px;
+    }
+
+    #header1 #barra {
+        position: static;
+        display: flex;
+        flex-wrap: nowrap;
+        width: auto;
+        gap: 8px;
+        margin: 20px 20px 0 auto;   /* auto = se va a la derecha */
+        padding: 0;
+        font-size: 18px;
+    }
+
+    #header1 #barra a {
+        margin: 0;
+        padding: 8px 12px;
+        white-space: nowrap;
+    }
+
+    #header1 h1,
+    #header1 h3 {
+        width: calc(100% - 20px);
+    }
 }
 
-#footer4 a,
-#footer5 a {
-    font-size: 25px;
-    transition: font-size 0.2s ease, padding 0.2s ease;
-    text-decoration: none;
-    color: white;
-}
 
-#footer4 a:hover,
-#footer5 a:hover {
-    font-size: 30px;
-    padding: 20px;
+/* ===== PIZARRAS DIGITALES Y PANTALLAS GRANDES ===== */
+@media (min-width: 1600px) {
+    /* Cabecera */
+    #header1 {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-content: flex-start;
+        align-items: center;
+    }
+    #header1 h4 { width: auto; margin: 20px 0 0 20px; font-size: 34px; }
+    #header1 #barra {
+        position: static;
+        display: flex;
+        width: auto;
+        gap: 40px;
+        margin: 20px 30px 0 auto;
+        font-size: 28px;
+    }
+    #header1 #barra a { margin: 0; padding: 10px 18px; }
+    #header1 h1,
+    #header1 h3 { width: calc(100% - 20px); }
+    #header1 h1 { font-size: 64px; }
+    #header1 h3 { font-size: 30px; }
+
+    /* Inicio */
+    #section1 { width: min(85%, 1700px); }
+    #section1 h2 { font-size: 40px; }
+    #section1 h4 { font-size: 32px; }
+    #section1 p { font-size: 28px; line-height: 1.6; }
+    #section1 h4 + p { padding-top: 0; }
+    #pie-inicio { font-size: 24px; }
+    #pie-inicio h3 { font-size: 28px; }
+
+    /* Programa realizado */
+    #header2 h2 { font-size: 64px; }
+    #header2 p { font-size: 34px; }
+    #section5 { width: 85%; }
+    #section2 img { height: 420px; }
+    #section3 p,
+    .formatosection5 p,
+    .section7 p,
+    .section8 p { font-size: 26px; }
+
+    /* Refactorización */
+    #header3 h2 { font-size: 64px; }
+    #section13 p { font-size: 26px; }
+
+    /* Botones */
+    #footer2 a, #footer3 a,
+    #footer4 a, #footer5 a { font-size: 32px; }
 }
