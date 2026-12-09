@@ -10,26 +10,26 @@ public class Main {
 	
 		BufferedReader entrada = new BufferedReader (new InputStreamReader (System.in));
 		
-		CodigoLimpio comidas [] = new CodigoLimpio [15];
+		Restaurante comidas [] = new CodigoLimpio [15];
 		int cantidadesPedido[]= new int[100];
 		
 		int opcion=0;
 		
-		comidas [0]  = new CodigoLimpio (1,  "Patatas bravas",       10, 6.5);
-		comidas [1]  = new CodigoLimpio (2,  "Croquetas",            15, 8.5);
-		comidas [2]  = new CodigoLimpio (3,  "Paella",               5, 14.0);
-		comidas [3]  = new CodigoLimpio (4,  "Solomillo",            7, 18.5);
-		comidas [4]  = new CodigoLimpio (5,  "Flamenquín",          14, 12.0);
-		comidas [5]  = new CodigoLimpio (6,  "Tarta de queso",        5, 7.0);
-		comidas [6]  = new CodigoLimpio (7,  "Ensaladilla rusa",     12, 7.5);
-		comidas [7]  = new CodigoLimpio (8,  "Gazpacho",              9, 5.5);
-		comidas [8]  = new CodigoLimpio (9,  "Tortilla de patatas",   8, 9.0);
-		comidas [9]  = new CodigoLimpio (10, "Calamares a la romana",6, 11.5);
-		comidas [10] = new CodigoLimpio (11, "Carrillada",           6, 15.0);
-		comidas [11] = new CodigoLimpio (12, "Pincho moruno",        10, 8.0);
-		comidas [12] = new CodigoLimpio (13, "Agua mineral",         25, 1.5);
-		comidas [13] = new CodigoLimpio (14, "Coca-Cola",            20, 2.5);
-		comidas [14] = new CodigoLimpio (15, "Cerveza",              18, 2.2);
+		comidas [0]  = new Restaurante (1,  "Patatas bravas",       10, 6.5);
+		comidas [1]  = new Restaurante (2,  "Croquetas",            15, 8.5);
+		comidas [2]  = new Restaurante (3,  "Paella",               5, 14.0);
+		comidas [3]  = new Restaurante (4,  "Solomillo",            7, 18.5);
+		comidas [4]  = new Restaurante (5,  "Flamenquín",          14, 12.0);
+		comidas [5]  = new Restaurante (6,  "Tarta de queso",        5, 7.0);
+		comidas [7]  = new Restaurante (8,  "Gazpacho",              9, 5.5);
+		comidas [6]  = new Restaurante (7,  "Ensaladilla rusa",     12, 7.5);
+		comidas [8]  = new Restaurante (9,  "Tortilla de patatas",   8, 9.0);
+		comidas [9]  = new Restaurante (10, "Calamares a la romana",6, 11.5);
+		comidas [10] = new Restaurante (11, "Carrillada",           6, 15.0);
+		comidas [11] = new Restaurante (12, "Pincho moruno",        10, 8.0);
+		comidas [12] = new Restaurante (13, "Agua mineral",         25, 1.5);
+		comidas [13] = new Restaurante (14, "Coca-Cola",            20, 2.5);
+		comidas [14] = new Restaurante (15, "Cerveza",              18, 2.2);
 		
 		System.out.println(menu(comidas));
 		System.out.println("0 Terminar pedido");
@@ -221,7 +221,7 @@ public class Main {
 		
 	}//fin main
 
-	public static String menu (CodigoLimpio[] comidas) {
+	public static String menu (Restaurante[] comidas) {
 		String resultado = "==========MENÚ=========\n\n";
 				
 		for (int i = 0; i< comidas.length; i++) {

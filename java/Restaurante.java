@@ -1,6 +1,6 @@
 package Entorno;
 
-public class CodigoLimpio {
+public class Restaurante {
 
 	//Atributos
 		private int codigo;
@@ -11,7 +11,7 @@ public class CodigoLimpio {
 		private double precioProducto;
 		
 		//Constructor vacío
-		public CodigoLimpio() {
+		public Restaurante() {
 		this.codigo=0;
 		this.nombre="";
 		this.cantidad=0;
@@ -19,7 +19,7 @@ public class CodigoLimpio {
 		}
 		
 		//Constructor completo
-		public CodigoLimpio(int codigo,String nombre, int cantidad, double precioProducto) {
+		public Restaurante(int codigo,String nombre, int cantidad, double precioProducto) {
 			this.codigo=codigo;
 			this.nombre=nombre;
 			this.cantidad=cantidad;
@@ -55,7 +55,7 @@ public class CodigoLimpio {
 		}
 
 		public static void setIva(double Iva) {
-			CodigoLimpio.Iva = Iva;
+			Restaurante.Iva = Iva;
 		}
 
 		public int getCantidad() {
