@@ -449,11 +449,14 @@ body {
     min-width: 0;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    text-align: center;
     border: 5px solid #1B3B2B;
     padding: clamp(8px, 3vw, 60px);
+    box-sizing: border-box; 
+    overflow-x: auto;
+    max-width: 40%;
 }
+
+
 
 #section11 h2,
 #section12 h2,
@@ -469,11 +472,24 @@ body {
     text-shadow: 4px 4px 5px #D1D5DB;
 }
 
-#section11 img,
-#section12 img {
-    width: 90%;
-    height: auto;
-    margin-top: auto;
+#codigo1,
+#codigo2,
+#codigo3{
+    text-align: left;
+} 
+
+#codigo1 h3,
+#codigo2 h3,
+#codigo3 h3 {
+    text-align: center;
+    background-color: #A8481F;
+    color: #C9A84C;
+    margin: 20px;
+    padding: 20px;
+    font-size: 20px;
+   
+    
+   
 }
 
 #section13 {
@@ -559,6 +575,8 @@ body {
         font-size: 24px;
     }
 }
+
+
 
 /* ----- Pizarras digitales y pantallas grandes: >= 1600px ----- */
 @media (min-width: 1600px) {
