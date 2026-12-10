@@ -372,3 +372,54 @@ h4 {
     font-size: 30px;
     padding: 20px;
 }
+
+/* Bloques de código con resaltado de sintaxis */
+.bloque-codigo {
+    width: 90%;
+    margin-top: auto;
+    background-color: #1e1e1e;
+    padding: 15px 15px 15px 10px;   /* menos espacio a la izquierda */
+    border-radius: 10px;
+    text-align: left;
+    overflow: auto;
+    max-height: 600px;
+    font-family: 'Courier New', Consolas, monospace;
+    font-size: clamp(10px, 1.2vw, 16px);
+    line-height: 1.5;
+    tab-size: 3;                    /* las tabulaciones ocupan menos (antes 8) */
+    -moz-tab-size: 3;
+}
+
+.bloque-codigo code {
+    white-space: pre;
+    background: transparent;        /* deja que mande el fondo del bloque */
+    padding: 0;                     /* quita el margen extra que mete la librería */
+}
+
+/* ===== Bloques de código ===== */
+#section10 pre.bloque-codigo {
+    width: 100%;                 /* ocupa su caja, sin salirse */
+    height: 450px;               /* altura fija: las dos cajas quedan iguales */
+    margin-top: auto;
+    background-color: #1e1e1e;
+    padding: 12px;
+    border-radius: 10px;
+    text-align: left;            /* adiós al centrado */
+    overflow: auto;              /* scroll dentro del bloque */
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: clamp(8px, 0.85vw, 13px);   /* letra más pequeña */
+    line-height: 1.4;
+    tab-size: 2;
+    -moz-tab-size: 2;
+}
+
+#section10 pre.bloque-codigo code.hljs {
+    display: block;
+    width: max-content;          /* las líneas largas no se parten */
+    min-width: 100%;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+    text-align: left;
+    white-space: pre;
+}
