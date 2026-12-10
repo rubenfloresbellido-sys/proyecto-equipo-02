@@ -1,0 +1,13 @@
+package ejercicioss;
+
+public class Main_ruben {
+
+	public static void main(String[] args) {
+
+		codigoLimpio_ruben c1 = new codigoLimpio_ruben ("Patatas bravas", 10, 6.5);
+		
+		int num=2;
+		int num[]=new int[10];
+	}
+
+}

@@ -1,0 +1,293 @@
+package ejercicioss;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Random;
+
+public class Terror extends JPanel implements ActionListener, KeyListener {
+
+    private static final long serialVersionUID = 1L;
+
+    static final int ANCHO = 800;
+    static final int ALTO = 500;
+
+    // Estados del juego
+    static final int JUGANDO = 0;
+    static final int MUERTO = 1;
+    static final int GANADO = 2;
+    int estado = JUGANDO;
+
+    // Mapa: 0 = suelo, 1 = pared, 2 = puerta de salida (verde)
+    int[][] mapa = {
+        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+        {1,0,0,0,0,0,1,0,0,0,0,0,0,0,1},
+        {1,0,1,1,1,0,1,0,1,1,1,1,1,0,1},
+        {1,0,1,0,0,0,0,0,0,0,0,0,1,0,1},
+        {1,0,1,0,1,1,1,1,1,1,1,0,1,0,1},
+        {1,0,0,0,1,0,0,0,0,0,1,0,0,0,1},
+        {1,1,1,0,1,0,1,1,1,0,1,1,1,0,1},
+        {1,0,0,0,0,0,1,0,0,0,0,0,0,0,1},
+        {1,0,1,1,1,0,1,0,1,1,1,1,1,0,1},
+        {1,0,1,0,0,0,0,0,0,0,0,0,1,0,1},
+        {1,0,1,0,1,1,1,1,1,1,1,0,1,0,1},
+        {1,0,0,0,1,0,0,0,0,0,1,0,0,0,1},
+        {1,0,1,1,1,0,1,1,1,0,1,1,1,0,1},
+        {1,0,0,0,0,0,0,0,0,0,0,0,0,2,1},
+        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+    };
+
+    // Jugador
+    double px, py, angulo;
+    double fov = Math.PI / 3;
+    double velocidad = 0.05;
+    double giro = 0.04;
+    boolean izquierda, derecha, arriba, abajo;
+
+    // Enemigo (el oso)
+    double ex, ey;
+    int retrasoEnemigo;      // frames que tarda en despertarse
+    int aturdido;            // frames que lleva aturdido
+    double velEnemigo;
+    int[][] distancias = new int[15][15];   // distancia de cada casilla hasta el jugador
+
+    // Escopeta
+    static final int MAX_CARTUCHOS = 8;
+    int cartuchos;
+    boolean disparar;
+    int cooldown, flash, retroceso;
+    boolean recargando;
+    int tiempoRecarga;
+    int mensajeImpacto;
+
+    // Otros
+    int frames;              // tiempo jugado
+    int frameFin;            // animación del final
+    int tipoGolpe;           // qué ha tocado el rayo (1 = pared, 2 = puerta)
+    double[] zbuffer = new double[ANCHO];
+    BufferedImage spriteOso;
+    Random random = new Random();
+    Timer timer;
+
+    public Terror() {
+        setPreferredSize(new Dimension(ANCHO, ALTO));
+        setFocusable(true);
+        addKeyListener(this);
+
+        spriteOso = crearSpriteOso();
+        reiniciar();
+
+        timer = new Timer(16, this);
+        timer.start();
+    }
+
+    private BufferedImage crearSpriteOso() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	// Deja todo como al principio
+    void reiniciar() {
+        px = 1.5;
+        py = 1.5;
+        angulo = 0;
+
+        ex = 7.5;
+        ey = 7.5;
+        retrasoEnemigo = 300;    // unos 5 segundos
+        aturdido = 0;
+
+        cartuchos = MAX_CARTUCHOS;
+        recargando = false;
+        cooldown = 0;
+        flash = 0;
+        retroceso = 0;
+        mensajeImpacto = 0;
+
+        frames = 0;
+        frameFin = 0;
+        estado = JUGANDO;
+    }
+
+    // ------------------------------------------------------------
+    // DIBUJO
+    // ------------------------------------------------------------
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        if (estado == MUERTO) {
+            dibujarJumpscare(g);
+            return;
+        }
+
+        dibujarMundo(g);
+        dibujarEnemigo(g);
+        dibujarEscopeta(g);
+        dibujarInterfaz(g);
+
+        if (estado == GANADO) {
+            g.setColor(new Color(0, 0, 0, 170));
+            g.fillRect(0, 0, ANCHO, ALTO);
+            g.setColor(Color.GREEN);
+            g.setFont(new Font("Arial", Font.BOLD, 50));
+            centrar(g, "¡HAS ESCAPADO!", 230);
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("Arial", Font.PLAIN, 22));
+            centrar(g, "Tiempo: " + (frames / 60) + " segundos", 280);
+            centrar(g, "Pulsa ENTER para jugar otra vez", 320);
+        }
+    }
+
+    private void dibujarJumpscare(Graphics g) {
+		// TODO Auto-generated method stub
+		
+	}
+
+	private void centrar(Graphics g, String string, int i) {
+		// TODO Auto-generated method stub
+		
+	}
+
+	// Lanza un rayo y devuelve la distancia hasta la pared
+    double lanzarRayo(double ang) {
+        double cos = Math.cos(ang);
+        double sin = Math.sin(ang);
+        double dist = 0;
+        while (dist < 20) {
+            dist += 0.02;
+            int mx = (int) (px + cos * dist);
+            int my = (int) (py + sin * dist);
+            if (mapa[my][mx] != 0) {
+                tipoGolpe = mapa[my][mx];
+                return dist;
+            }
+        }
+        return dist;
+    }
+
+    // Dibuja el laberinto en 3D
+    void dibujarMundo(Graphics g) {
+        // Techo y suelo muy oscuros
+        g.setColor(new Color(10, 10, 12));
+        g.fillRect(0, 0, ANCHO, ALTO / 2);
+        g.setColor(new Color(28, 20, 14));
+        g.fillRect(0, ALTO / 2, ANCHO, ALTO / 2);
+
+        for (int col = 0; col < ANCHO; col++) {
+            double anguloRayo = angulo - fov / 2 + fov * col / ANCHO;
+
+            double dist = lanzarRayo(anguloRayo);
+            double corregida = Math.max(0.1, dist * Math.cos(anguloRayo - angulo));
+            zbuffer[col] = corregida;   // lo guardamos para saber si el oso queda tapado
+
+            int altura = (int) (ALTO / corregida);
+            int y1 = ALTO / 2 - altura / 2;
+
+            // Cuanto más lejos, más oscuro
+            int brillo = (int) Math.max(0, 220 - corregida * 28);
+
+            if (tipoGolpe == 2) {
+                g.setColor(new Color(0, brillo, 0));                 // puerta verde
+            } else {
+                g.setColor(new Color(brillo / 3, brillo / 3, brillo / 2));   // pared
+            }
+            g.drawLine(col, y1, col, y1 + altura);
+        }
+    }
+
+    // Dibuja al oso como un "sprite" que se hace más grande al acercarse
+    void dibujarEnemigo(Graphics g) {
+        // Si está aturdido, parpadea
+        if (aturdido > 0 && (aturdido / 5) % 2 == 0) return;
+
+        double dx = ex - px;
+        double dy = ey - py;
+        double d = Math.hypot(dx, dy);
+        double a = normalizar1(Math.atan2(dy, dx) - angulo);
+
+        // Si no está delante de nosotros, no se dibuja
+        if (Math.abs(a) > fov / 2 + 0.3) return;
+
+        double perp = Math.max(0.1, d * Math.cos(a));
+        int tam = (int) (ALTO / perp);       // alto del oso en pantalla
+        int ancho = tam / 2;
+        int centroX = (int) (ANCHO / 2 + a / fov * ANCHO);
+        int inicioX = centroX - ancho / 2;
+        int y1 = ALTO / 2 - tam / 2;
+
+        // Lo dibujamos columna a columna para que las paredes lo tapen si está detrás
+        for (int i = 0; i < ancho; i++) {
+            int col = inicioX + i;
+            if (col < 0 || col >= ANCHO) continue;
+            if (zbuffer[col] < perp) continue;   // hay una pared delante
+
+            int sx = i * spriteOso.getWidth() / ancho;
+            g.drawImage(spriteOso, col, y1, col + 1, y1 + tam,
+                        sx, 0, sx + 1, spriteOso.getHeight(), null);
+        }
+    }
+
+    private double normalizar1(double d) {
+		// TODO Auto-generated method stub
+		return 0;
+	}
+
+	// Dibuja la escopeta
+    private double normalizar(double d) {
+		// TODO Auto-generated method stub
+		return 0;
+	}
+
+	void dibujarEscopeta(Graphics g) {
+        int cx = ANCHO / 2;
+
+        int bajada = 0;
+        if (recargando) {
+            double progreso = (90.0 - tiempoRecarga) / 90.0;
+            bajada = (int) (Math.sin(Math.PI * progreso) * 160);
+        }
+        int oy = retroceso + bajada;
+
+        g.setColor(new Color(40, 40, 40));
+        g.fillRect(cx - 15, ALTO - 220 + oy, 30, 220);
+        g.setColor(new Color(75, 75, 75));
+        g.fillRect(cx - 15, ALTO - 220 + oy, 8, 220);
+        g.setColor(Color.BLACK);
+        g.fillRect(cx - 15, ALTO - 225 + oy, 30, 8);
+        g.setColor(new Color(110, 65, 25));
+        g.fillRect(cx - 30, ALTO - 120 + oy, 60, 70);
+        g.setColor(new Color(90, 50, 20));
+        g.fillRect(cx - 45, ALTO - 50 + oy, 90, 60);
+
+        if (flash > 0) {
+            g.setColor(new Color(255, 160, 30));
+            g.fillOval(cx - 45, ALTO - 270 + oy, 90, 90);
+            g.setColor(new Color(255, 240, 150));
+            g.fillOval(cx - 25, ALTO - 250 + oy, 50, 50);
+            g.setColor(new Color(255, 255, 200, 50));
+            g.fillRect(0, 0, ANCHO, ALTO);
+        }
+    }
+
+    // Mira, textos y aviso de peligro
+    void dibujarInterfaz(Graphics g) {
+        // Pantalla roja cuando el oso está cerca
+        double d = Math.hypot(ex - px, ey - py);
+        if (estado == JUGANDO && d < 5) {
+            int alpha = (int) ((5 - d) / 5 * 110);
+            g.setColor(new Color(255, 0, 0, alpha));
+            g.fillRect(0, 0, ANCHO, ALTO);
+        }
+
+        // Mira
+        g.setColor(Color.WHITE);
+        g.drawLine(ANCHO / 2 - 8, ALTO / 2, ANCHO / 2 + 8, ALTO / 2);
+        g.drawLine(ANCHO / 2, ALTO / 2 - 8, ANCHO / 2, ALTO / 2 + 8);
+
+        // Cartuchos
+        g.setFont(new

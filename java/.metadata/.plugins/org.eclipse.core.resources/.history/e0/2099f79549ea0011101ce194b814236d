@@ -1,0 +1,22 @@
+package Ejemplo;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+
+public class Ejemplo_array {
+
+	public static void main(String[] args) throws NumberFormatException, IOException {
+		
+		BufferedReader entrada = new BufferedReader (new InputStreamReader (System.in));
+		
+		System.out.println("¿Cuántos espacios quieres guardar?");
+		int n= Integer.parseInt(entrada.readLine());
+		
+		int [] num= new int [n];
+		
+		
+		
+	}//fin main
+
+}//fin class

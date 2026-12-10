@@ -1,0 +1,389 @@
+package JuegoFutbol;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.util.HashSet;
+import java.util.Set;
+
+public class JuegoFutbolVentana extends JPanel implements ActionListener {
+
+    private static final int ANCHO_VENTANA = 900;
+    private static final int ALTO_VENTANA = 600;
+
+    // Dimensiones del campo en píxeles
+    private static final int MARGEN_X = 70;
+    private static final int MARGEN_Y = 55;
+    private static final int CAMPO_ANCHO = ANCHO_VENTANA - MARGEN_X * 2;
+    private static final int CAMPO_ALTO = ALTO_VENTANA - MARGEN_Y * 2;
+
+    private static final int PORTERIA_ANCHO = 130;
+    private static final int PORTERIA_FONDO = 24;
+
+    // Estado del jugador
+    private double jugadorX = ANCHO_VENTANA / 2.0;
+    private double jugadorY = ALTO_VENTANA * 0.72;
+    private double jugadorRadio = 14;
+    private double jugadorVel = 4.3;
+    private double dirX = 0;
+    private double dirY = -1;
+
+    // Portero rival simple para que haya algo que superar
+    private double porteroX = ANCHO_VENTANA / 2.0;
+    private double porteroY = MARGEN_Y + 12;
+    private double porteroVel = 2.1;
+
+    // Estado del balón
+    private double balonX = ANCHO_VENTANA / 2.0;
+    private double balonY = ALTO_VENTANA / 2.0;
+    private double balonVx = 0;
+    private double balonVy = 0;
+    private double balonRadio = 8;
+    private double friccion = 0.985;
+
+    // Marcador y mensaje temporal
+    private int golesJugador = 0;
+    private int golesRival = 0;
+    private String mensajeEstado = "¡Mueve con WASD/Flechas y chuta con ESPACIO!";
+    private int contadorMensaje = 180;
+
+    private final Set<Integer> teclasPulsadas = new HashSet<>();
+    private final Timer timer;
+
+    public JuegoFutbolVentana() {
+        setPreferredSize(new Dimension(ANCHO_VENTANA, ALTO_VENTANA));
+        setBackground(new Color(34, 139, 34));
+        setFocusable(true);
+
+        addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                teclasPulsadas.add(e.getKeyCode());
+
+                if (e.getKeyCode() == KeyEvent.VK_SPACE) {
+                    intentarChutar();
+                } else if (e.getKeyCode() == KeyEvent.VK_R) {
+                    reiniciarPartido();
+                }
+            }
+
+            @Override
+            public void keyReleased(KeyEvent e) {
+                teclasPulsadas.remove(e.getKeyCode());
+            }
+        });
+
+        // ~60 FPS
+        timer = new Timer(16, this);
+        timer.start();
+    }
+
+    private void reiniciarPartido() {
+        golesJugador = 0;
+        golesRival = 0;
+        colocarCentro();
+        mostrarMensaje("Marcador reiniciado", 90);
+    }
+
+    private void colocarCentro() {
+        balonX = ANCHO_VENTANA / 2.0;
+        balonY = ALTO_VENTANA / 2.0;
+        balonVx = 0;
+        balonVy = 0;
+
+        jugadorX = ANCHO_VENTANA / 2.0;
+        jugadorY = ALTO_VENTANA * 0.72;
+        porteroX = ANCHO_VENTANA / 2.0;
+    }
+
+    private void mostrarMensaje(String texto, int duracionFrames) {
+        mensajeEstado = texto;
+        contadorMensaje = duracionFrames;
+    }
+
+    private void intentarChutar() {
+        double dx = balonX - jugadorX;
+        double dy = balonY - jugadorY;
+        double distancia = Math.hypot(dx, dy);
+
+        if (distancia <= jugadorRadio + balonRadio + 14) {
+            double aimX = dirX;
+            double aimY = dirY;
+            if (Math.hypot(aimX, aimY) < 0.01) {
+                aimX = dx;
+                aimY = dy;
+            }
+            double len = Math.hypot(aimX, aimY);
+            if (len > 0) {
+                aimX /= len;
+                aimY /= len;
+            }
+
+            double potencia = 11.5;
+            balonVx = aimX * potencia;
+            balonVy = aimY * potencia;
+            mostrarMensaje("¡Chut!", 35);
+        }
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        actualizarMovimientoJugador();
+        actualizarPortero();
+        actualizarBalon();
+        comprobarGoles();
+
+        if (contadorMensaje > 0) {
+            contadorMensaje--;
+            if (contadorMensaje == 0) {
+                mensajeEstado = "";
+            }
+        }
+
+        repaint();
+    }
+
+    private void actualizarMovimientoJugador() {
+        double mx = 0;
+        double my = 0;
+
+        if (teclasPulsadas.contains(KeyEvent.VK_A) || teclasPulsadas.contains(KeyEvent.VK_LEFT)) {
+            mx -= 1;
+        }
+        if (teclasPulsadas.contains(KeyEvent.VK_D) || teclasPulsadas.contains(KeyEvent.VK_RIGHT)) {
+            mx += 1;
+        }
+        if (teclasPulsadas.contains(KeyEvent.VK_W) || teclasPulsadas.contains(KeyEvent.VK_UP)) {
+            my -= 1;
+        }
+        if (teclasPulsadas.contains(KeyEvent.VK_S) || teclasPulsadas.contains(KeyEvent.VK_DOWN)) {
+            my += 1;
+        }
+
+        if (mx != 0 || my != 0) {
+            double len = Math.hypot(mx, my);
+            mx /= len;
+            my /= len;
+            dirX = mx;
+            dirY = my;
+
+            jugadorX += mx * jugadorVel;
+            jugadorY += my * jugadorVel;
+
+            // Limitar al campo
+            jugadorX = Math.max(MARGEN_X + jugadorRadio, Math.min(MARGEN_X + CAMPO_ANCHO - jugadorRadio, jugadorX));
+            jugadorY = Math.max(MARGEN_Y + jugadorRadio, Math.min(MARGEN_Y + CAMPO_ALTO - jugadorRadio, jugadorY));
+        }
+
+        // Conducción suave del balón al tocarlo
+        double dx = balonX - jugadorX;
+        double dy = balonY - jugadorY;
+        double dist = Math.hypot(dx, dy);
+        double minDist = jugadorRadio + balonRadio;
+
+        if (dist < minDist && dist > 0.0001) {
+            double nx = dx / dist;
+            double ny = dy / dist;
+            balonX = jugadorX + nx * (minDist + 1);
+            balonY = jugadorY + ny * (minDist + 1);
+            balonVx += nx * 2.2;
+            balonVy += ny * 2.2;
+        }
+    }
+
+    private void actualizarPortero() {
+        int izqPorteria = (ANCHO_VENTANA - PORTERIA_ANCHO) / 2 + 12;
+        int derPorteria = (ANCHO_VENTANA + PORTERIA_ANCHO) / 2 - 12;
+
+        if (balonX < porteroX - 4) {
+            porteroX -= porteroVel;
+        } else if (balonX > porteroX + 4) {
+            porteroX += porteroVel;
+        }
+
+        porteroX = Math.max(izqPorteria, Math.min(derPorteria, porteroX));
+
+        // Despeje si el portero toca el balón
+        double dx = balonX - porteroX;
+        double dy = balonY - porteroY;
+        double dist = Math.hypot(dx, dy);
+        double minDist = jugadorRadio + balonRadio;
+
+        if (dist < minDist && dist > 0.0001) {
+            double nx = dx / dist;
+            double ny = dy / dist;
+            balonVx = nx * 7.5;
+            balonVy = Math.abs(ny) * 6.5;
+            mostrarMensaje("¡Parada del portero!", 50);
+        }
+    }
+
+    private void actualizarBalon() {
+        balonX += balonVx;
+        balonY += balonVy;
+
+        balonVx *= friccion;
+        balonVy *= friccion;
+
+        if (Math.hypot(balonVx, balonVy) < 0.05) {
+            balonVx = 0;
+            balonVy = 0;
+        }
+
+        int izqPorteria = (ANCHO_VENTANA - PORTERIA_ANCHO) / 2;
+        int derPorteria = (ANCHO_VENTANA + PORTERIA_ANCHO) / 2;
+
+        // Rebotes laterales
+        if (balonX - balonRadio < MARGEN_X) {
+            balonX = MARGEN_X + balonRadio;
+            balonVx = Math.abs(balonVx) * 0.75;
+        } else if (balonX + balonRadio > MARGEN_X + CAMPO_ANCHO) {
+            balonX = MARGEN_X + CAMPO_ANCHO - balonRadio;
+            balonVx = -Math.abs(balonVx) * 0.75;
+        }
+
+        // Fondo superior (evita rebotar si entra dentro de la boca de portería)
+        boolean enBocaX = balonX > izqPorteria && balonX < derPorteria;
+        if (balonY - balonRadio < MARGEN_Y && !enBocaX) {
+            balonY = MARGEN_Y + balonRadio;
+            balonVy = Math.abs(balonVy) * 0.75;
+        }
+
+        // Fondo inferior
+        if (balonY + balonRadio > MARGEN_Y + CAMPO_ALTO && !enBocaX) {
+            balonY = MARGEN_Y + CAMPO_ALTO - balonRadio;
+            balonVy = -Math.abs(balonVy) * 0.75;
+        }
+    }
+
+    private void comprobarGoles() {
+        int izqPorteria = (ANCHO_VENTANA - PORTERIA_ANCHO) / 2;
+        int derPorteria = (ANCHO_VENTANA + PORTERIA_ANCHO) / 2;
+        boolean dentroAnchoPorteria = balonX > izqPorteria + balonRadio * 0.5 && balonX < derPorteria - balonRadio * 0.5;
+
+        // Gol arriba (tú marcas)
+        if (dentroAnchoPorteria && balonY + balonRadio < MARGEN_Y) {
+            golesJugador++;
+            mostrarMensaje("¡GOLAZO! (" + golesJugador + " - " + golesRival + ")", 120);
+            colocarCentro();
+        }
+
+        // Gol abajo (rival marca)
+        if (dentroAnchoPorteria && balonY - balonRadio > MARGEN_Y + CAMPO_ALTO) {
+            golesRival++;
+            mostrarMensaje("¡Gol del rival! (" + golesJugador + " - " + golesRival + ")", 120);
+            colocarCentro();
+        }
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g;
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        // Franjas de césped
+        int numFranjas = 10;
+        int altoFranja = CAMPO_ALTO / numFranjas;
+        for (int i = 0; i < numFranjas; i++) {
+            g2.setColor(i % 2 == 0 ? new Color(46, 155, 46) : new Color(39, 138, 39));
+            g2.fillRect(MARGEN_X, MARGEN_Y + i * altoFranja, CAMPO_ANCHO, altoFranja);
+        }
+
+        // Líneas del campo
+        g2.setColor(Color.WHITE);
+        g2.setStroke(new BasicStroke(3f));
+        g2.drawRect(MARGEN_X, MARGEN_Y, CAMPO_ANCHO, CAMPO_ALTO);
+
+        // Línea de medio campo y círculo central
+        int centroX = ANCHO_VENTANA / 2;
+        int centroY = MARGEN_Y + CAMPO_ALTO / 2;
+        g2.drawLine(MARGEN_X, centroY, MARGEN_X + CAMPO_ANCHO, centroY);
+        g2.drawOval(centroX - 65, centroY - 65, 130, 130);
+        g2.fillOval(centroX - 4, centroY - 4, 8, 8);
+
+        // Áreas
+        int areaAncho = 280;
+        int areaAlto = 95;
+        g2.drawRect(centroX - areaAncho / 2, MARGEN_Y, areaAncho, areaAlto);
+        g2.drawRect(centroX - areaAncho / 2, MARGEN_Y + CAMPO_ALTO - areaAlto, areaAncho, areaAlto);
+
+        // Porterías
+        int izqPorteria = centroX - PORTERIA_ANCHO / 2;
+        g2.setColor(new Color(255, 255, 255, 90));
+        g2.fillRect(izqPorteria, MARGEN_Y - PORTERIA_FONDO, PORTERIA_ANCHO, PORTERIA_FONDO);
+        g2.fillRect(izqPorteria, MARGEN_Y + CAMPO_ALTO, PORTERIA_ANCHO, PORTERIA_FONDO);
+
+        g2.setColor(Color.WHITE);
+        g2.drawRect(izqPorteria, MARGEN_Y - PORTERIA_FONDO, PORTERIA_ANCHO, PORTERIA_FONDO);
+        g2.drawRect(izqPorteria, MARGEN_Y + CAMPO_ALTO, PORTERIA_ANCHO, PORTERIA_FONDO);
+
+        // Portero rival
+        g2.setColor(Color.RED);
+        g2.fillOval((int) (porteroX - jugadorRadio), (int) (porteroY - jugadorRadio),
+                (int) (jugadorRadio * 2), (int) (jugadorRadio * 2));
+        g2.setColor(Color.WHITE);
+        g2.drawOval((int) (porteroX - jugadorRadio), (int) (porteroY - jugadorRadio),
+                (int) (jugadorRadio * 2), (int) (jugadorRadio * 2));
+
+        // Jugador controlado
+        g2.setColor(new Color(0, 140, 255));
+        g2.fillOval((int) (jugadorX - jugadorRadio), (int) (jugadorY - jugadorRadio),
+                (int) (jugadorRadio * 2), (int) (jugadorRadio * 2));
+        g2.setColor(Color.WHITE);
+        g2.drawOval((int) (jugadorX - jugadorRadio), (int) (jugadorY - jugadorRadio),
+                (int) (jugadorRadio * 2), (int) (jugadorRadio * 2));
+
+        // Indicador de dirección de tiro
+        int puntX = (int) (jugadorX + dirX * (jugadorRadio + 8));
+        int puntY = (int) (jugadorY + dirY * (jugadorRadio + 8));
+        g2.drawLine((int) jugadorX, (int) jugadorY, puntX, puntY);
+
+        // Balón
+        g2.setColor(Color.WHITE);
+        g2.fillOval((int) (balonX - balonRadio), (int) (balonY - balonRadio),
+                (int) (balonRadio * 2), (int) (balonRadio * 2));
+        g2.setColor(Color.BLACK);
+        g2.setStroke(new BasicStroke(1.5f));
+        g2.drawOval((int) (balonX - balonRadio), (int) (balonY - balonRadio),
+                (int) (balonRadio * 2), (int) (balonRadio * 2));
+
+        // Marcador superior
+        g2.setColor(new Color(0, 0, 0, 170));
+        g2.fillRoundRect(centroX - 110, 10, 220, 32, 12, 12);
+        g2.setColor(Color.WHITE);
+        g2.setFont(new Font("SansSerif", Font.BOLD, 16));
+        String marcador = "TÚ " + golesJugador + "  -  " + golesRival + " RIVAL";
+        FontMetrics fm = g2.getFontMetrics();
+        g2.drawString(marcador, centroX - fm.stringWidth(marcador) / 2, 32);
+
+        // Mensajes de estado y ayuda
+        if (!mensajeEstado.isEmpty()) {
+            g2.setFont(new Font("SansSerif", Font.BOLD, 15));
+            g2.setColor(Color.YELLOW);
+            int msgW = g2.getFontMetrics().stringWidth(mensajeEstado);
+            g2.drawString(mensajeEstado, centroX - msgW / 2, ALTO_VENTANA - 14);
+        } else {
+            g2.setFont(new Font("SansSerif", Font.PLAIN, 12));
+            g2.setColor(new Color(235, 235, 235));
+            String ayuda = "WASD/Flechas: Mover | ESPACIO: Chutar | R: Reiniciar";
+            int ayW = g2.getFontMetrics().stringWidth(ayuda);
+            g2.drawString(ayuda, centroX - ayW / 2, ALTO_VENTANA - 14);
+        }
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            JFrame frame = new JFrame("Fútbol Prototipo - Eclipse");
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.setResizable(false);
+            frame.add(new JuegoFutbolVentana());
+            frame.pack();
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
+        });
+    }
+}

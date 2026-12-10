@@ -1,0 +1,269 @@
+package ejercicioss;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+
+public class Juego3D extends JPanel implements ActionListener, KeyListener {
+
+    private static final long serialVersionUID = 1L;
+
+    static final int ANCHO = 800;
+    static final int ALTO = 500;
+
+    // Mapa: 1 = pared, 0 = suelo libre
+    int[][] mapa = {
+        {1,1,1,1,1,1,1,1,1,1},
+        {1,0,0,0,0,0,0,0,0,1},
+        {1,0,1,1,0,0,1,1,0,1},
+        {1,0,1,0,0,0,0,1,0,1},
+        {1,0,0,0,1,1,0,0,0,1},
+        {1,0,0,0,1,1,0,0,0,1},
+        {1,0,1,0,0,0,0,1,0,1},
+        {1,0,1,1,0,0,1,1,0,1},
+        {1,0,0,0,0,0,0,0,0,1},
+        {1,1,1,1,1,1,1,1,1,1}
+    };
+
+    // Posición y dirección del jugador
+    double px = 1.5, py = 1.5;
+    double angulo = 0;
+    double fov = Math.PI / 3;   // campo de visión (60 grados)
+
+    double velocidad = 0.05;
+    double giro = 0.04;
+
+    boolean izquierda, derecha, arriba, abajo;
+
+    // ---- ESCOPETA ----
+    static final int MAX_CARTUCHOS = 8;
+    int cartuchos = MAX_CARTUCHOS;
+    boolean disparar;        // true mientras se mantiene pulsada la barra espaciadora
+    int cooldown = 0;        // frames de espera entre disparos
+    int flash = 0;           // frames que dura el fogonazo
+    int retroceso = 0;       // cuánto se mueve el arma al disparar
+    boolean recargando = false;
+    int tiempoRecarga = 0;   // frames que quedan de recarga
+
+    Timer timer;
+
+    public Juego3D() {
+        setPreferredSize(new Dimension(ANCHO, ALTO));
+        setFocusable(true);
+        addKeyListener(this);
+
+        timer = new Timer(16, this);
+        timer.start();
+    }
+
+    // Dibuja todo
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        dibujarMundo(g);
+        dibujarEscopeta(g);
+        dibujarInterfaz(g);
+    }
+
+    // Dibuja la vista en 3D (igual que antes)
+    void dibujarMundo(Graphics g) {
+        // Techo
+        g.setColor(new Color(60, 60, 60));
+        g.fillRect(0, 0, ANCHO, ALTO / 2);
+
+        // Suelo
+        g.setColor(new Color(100, 80, 50));
+        g.fillRect(0, ALTO / 2, ANCHO, ALTO / 2);
+
+        // Lanzamos un "rayo" por cada columna de la pantalla
+        for (int col = 0; col < ANCHO; col++) {
+            double anguloRayo = angulo - fov / 2 + fov * col / ANCHO;
+
+            double dist = 0;
+            boolean choca = false;
+
+            while (!choca && dist < 20) {
+                dist += 0.02;
+                int mx = (int) (px + Math.cos(anguloRayo) * dist);
+                int my = (int) (py + Math.sin(anguloRayo) * dist);
+                if (mapa[my][mx] == 1) {
+                    choca = true;
+                }
+            }
+
+            // Corrige el efecto "ojo de pez"
+            dist = dist * Math.cos(anguloRayo - angulo);
+
+            int altura = (int) (ALTO / dist);
+            int y1 = ALTO / 2 - altura / 2;
+
+            int brillo = (int) Math.max(30, 255 - dist * 30);
+            g.setColor(new Color(0, brillo / 2, brillo));
+            g.drawLine(col, y1, col, y1 + altura);
+        }
+    }
+
+    // Dibuja la escopeta abajo en el centro
+    void dibujarEscopeta(Graphics g) {
+        int cx = ANCHO / 2;
+
+        // Al recargar, el arma baja y vuelve a subir
+        int bajada = 0;
+        if (recargando) {
+            double progreso = (90.0 - tiempoRecarga) / 90.0;   // va de 0 a 1
+            bajada = (int) (Math.sin(Math.PI * progreso) * 160);
+        }
+
+        int oy = retroceso + bajada;   // desplazamiento vertical total
+
+        // Cañón
+        g.setColor(new Color(40, 40, 40));
+        g.fillRect(cx - 15, ALTO - 220 + oy, 30, 220);
+        g.setColor(new Color(75, 75, 75));
+        g.fillRect(cx - 15, ALTO - 220 + oy, 8, 220);
+
+        // Boca del cañón
+        g.setColor(Color.BLACK);
+        g.fillRect(cx - 15, ALTO - 225 + oy, 30, 8);
+
+        // Guardamanos (madera)
+        g.setColor(new Color(110, 65, 25));
+        g.fillRect(cx - 30, ALTO - 120 + oy, 60, 70);
+
+        // Culata (madera más oscura)
+        g.setColor(new Color(90, 50, 20));
+        g.fillRect(cx - 45, ALTO - 50 + oy, 90, 60);
+
+        // Fogonazo
+        if (flash > 0) {
+            g.setColor(new Color(255, 160, 30));
+            g.fillOval(cx - 45, ALTO - 270 + oy, 90, 90);
+            g.setColor(new Color(255, 240, 150));
+            g.fillOval(cx - 25, ALTO - 250 + oy, 50, 50);
+
+            // Destello suave en toda la pantalla
+            g.setColor(new Color(255, 255, 200, 50));
+            g.fillRect(0, 0, ANCHO, ALTO);
+        }
+    }
+
+    // Mira, cartuchos y ayuda
+    void dibujarInterfaz(Graphics g) {
+        // Mira en el centro
+        g.setColor(Color.WHITE);
+        g.drawLine(ANCHO / 2 - 8, ALTO / 2, ANCHO / 2 + 8, ALTO / 2);
+        g.drawLine(ANCHO / 2, ALTO / 2 - 8, ANCHO / 2, ALTO / 2 + 8);
+
+        g.setFont(new Font("Arial", Font.BOLD, 18));
+
+        // Cartuchos
+        if (recargando) {
+            g.setColor(Color.ORANGE);
+            g.drawString("Recargando...", 10, ALTO - 15);
+        } else {
+            g.setColor(cartuchos == 0 ? Color.RED : Color.WHITE);
+            g.drawString("Cartuchos: " + cartuchos + "/" + MAX_CARTUCHOS, 10, ALTO - 15);
+        }
+
+        // Ayuda
+        g.setColor(Color.WHITE);
+        g.setFont(new Font("Arial", Font.PLAIN, 14));
+        g.drawString("Flechas: moverse | Espacio: disparar | R: recargar", 10, 20);
+    }
+
+    // Lógica del juego (cada frame)
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        // Movimiento
+        if (izquierda) angulo -= giro;
+        if (derecha)   angulo += giro;
+
+        double dx = 0, dy = 0;
+        if (arriba) {
+            dx = Math.cos(angulo) * velocidad;
+            dy = Math.sin(angulo) * velocidad;
+        }
+        if (abajo) {
+            dx = -Math.cos(angulo) * velocidad;
+            dy = -Math.sin(angulo) * velocidad;
+        }
+
+        if (mapa[(int) py][(int) (px + dx)] == 0) px += dx;
+        if (mapa[(int) (py + dy)][(int) px] == 0) py += dy;
+
+        actualizarEscopeta();
+
+        repaint();
+    }
+
+    // Lógica de la escopeta
+    void actualizarEscopeta() {
+        // Los contadores bajan poco a poco
+        if (cooldown > 0) cooldown--;
+        if (flash > 0) flash--;
+        if (retroceso > 0) retroceso -= 2;
+        if (retroceso < 0) retroceso = 0;
+
+        // Recarga
+        if (recargando) {
+            tiempoRecarga--;
+            if (tiempoRecarga <= 0) {
+                recargando = false;
+                cartuchos = MAX_CARTUCHOS;
+            }
+        }
+
+        // Disparo
+        if (disparar && cooldown == 0 && !recargando && cartuchos > 0) {
+            cartuchos--;
+            cooldown = 40;   // unos 0,65 segundos entre disparos
+            flash = 5;
+            retroceso = 30;
+        }
+    }
+
+    // Empieza a recargar
+    void recargar() {
+        if (!recargando && cartuchos < MAX_CARTUCHOS) {
+            recargando = true;
+            tiempoRecarga = 90;   // unos 1,5 segundos
+        }
+    }
+
+    // Teclado
+    @Override
+    public void keyPressed(KeyEvent e) {
+        int tecla = e.getKeyCode();
+        if (tecla == KeyEvent.VK_LEFT)  izquierda = true;
+        if (tecla == KeyEvent.VK_RIGHT) derecha = true;
+        if (tecla == KeyEvent.VK_UP)    arriba = true;
+        if (tecla == KeyEvent.VK_DOWN)  abajo = true;
+        if (tecla == KeyEvent.VK_SPACE) disparar = true;
+        if (tecla == KeyEvent.VK_R)     recargar();
+    }
+
+    @Override
+    public void keyReleased(KeyEvent e) {
+        int tecla = e.getKeyCode();
+        if (tecla == KeyEvent.VK_LEFT)  izquierda = false;
+        if (tecla == KeyEvent.VK_RIGHT) derecha = false;
+        if (tecla == KeyEvent.VK_UP)    arriba = false;
+        if (tecla == KeyEvent.VK_DOWN)  abajo = false;
+        if (tecla == KeyEvent.VK_SPACE) disparar = false;
+    }
+
+    @Override
+    public void keyTyped(KeyEvent e) {}
+
+    // Crea la ventana
+    public static void main(String[] args) {
+        JFrame ventana = new JFrame("Mi primer juego 3D");
+        ventana.add(new Juego3D());
+        ventana.pack();
+        ventana.setResizable(false);
+        ventana.setLocationRelativeTo(null);
+        ventana.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        ventana.setVisible(true);
+    }
+}

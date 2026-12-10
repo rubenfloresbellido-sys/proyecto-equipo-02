@@ -1,0 +1,125 @@
+package ejercicioss;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.util.Random;
+
+public class Juego extends JPanel implements ActionListener, KeyListener {
+
+    private static final long serialVersionUID = 1L;
+
+    // Jugador
+    int x = 280, y = 180;
+    int tam = 40;
+    int velocidad = 5;
+
+    // Moneda
+    int monedaX, monedaY;
+    int tamMoneda = 20;
+
+    // Puntuación
+    int puntos = 0;
+
+    // Teclas pulsadas
+    boolean izquierda, derecha, arriba, abajo;
+
+    Timer timer;
+    Random random = new Random();
+
+    public Juego() {
+        setPreferredSize(new Dimension(600, 400));
+        setBackground(Color.BLACK);
+        setFocusable(true);
+        addKeyListener(this);
+
+        nuevaMoneda();
+
+        // El timer llama a actionPerformed unas 60 veces por segundo
+        timer = new Timer(16, this);
+        timer.start();
+    }
+
+    // Coloca la moneda en un sitio aleatorio
+    void nuevaMoneda() {
+        monedaX = random.nextInt(600 - tamMoneda);
+        monedaY = random.nextInt(400 - tamMoneda);
+    }
+
+    // Dibuja todo en pantalla
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        // Jugador
+        g.setColor(Color.BLUE);
+        g.fillRect(x, y, tam, tam);
+
+        // Moneda
+        g.setColor(Color.YELLOW);
+        g.fillOval(monedaX, monedaY, tamMoneda, tamMoneda);
+
+        // Puntos
+        g.setColor(Color.WHITE);
+        g.setFont(new Font("Arial", Font.BOLD, 20));
+        g.drawString("Puntos: " + puntos, 10, 25);
+    }
+
+    // Lógica del juego (se ejecuta en cada "frame")
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        if (izquierda) x -= velocidad;
+        if (derecha)   x += velocidad;
+        if (arriba)    y -= velocidad;
+        if (abajo)     y += velocidad;
+
+        // Que no se salga de la pantalla
+        if (x < 0) x = 0;
+        if (y < 0) y = 0;
+        if (x > getWidth() - tam) x = getWidth() - tam;
+        if (y > getHeight() - tam) y = getHeight() - tam;
+
+        // Colisión jugador - moneda
+        Rectangle jugador = new Rectangle(x, y, tam, tam);
+        Rectangle moneda = new Rectangle(monedaX, monedaY, tamMoneda, tamMoneda);
+        if (jugador.intersects(moneda)) {
+            puntos++;
+            nuevaMoneda();
+        }
+
+        repaint();
+    }
+
+    // Teclado
+    @Override
+    public void keyPressed(KeyEvent e) {
+        int tecla = e.getKeyCode();
+        if (tecla == KeyEvent.VK_LEFT)  izquierda = true;
+        if (tecla == KeyEvent.VK_RIGHT) derecha = true;
+        if (tecla == KeyEvent.VK_UP)    arriba = true;
+        if (tecla == KeyEvent.VK_DOWN)  abajo = true;
+    }
+
+    @Override
+    public void keyReleased(KeyEvent e) {
+        int tecla = e.getKeyCode();
+        if (tecla == KeyEvent.VK_LEFT)  izquierda = false;
+        if (tecla == KeyEvent.VK_RIGHT) derecha = false;
+        if (tecla == KeyEvent.VK_UP)    arriba = false;
+        if (tecla == KeyEvent.VK_DOWN)  abajo = false;
+    }
+
+    @Override
+    public void keyTyped(KeyEvent e) {}
+
+    // Crea la ventana
+    public static void main(String[] args) {
+        JFrame ventana = new JFrame("Mi primer videojuego 2D");
+        ventana.add(new Juego());
+        ventana.pack();
+        ventana.setResizable(false);
+        ventana.setLocationRelativeTo(null);
+        ventana.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        ventana.setVisible(true);
+    }
+}

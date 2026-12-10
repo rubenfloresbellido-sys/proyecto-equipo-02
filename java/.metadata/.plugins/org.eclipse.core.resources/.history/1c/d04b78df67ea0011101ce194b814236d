@@ -1,0 +1,898 @@
+package JuegoFutbol;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+public class JuegoFutbolVentana extends JPanel implements ActionListener {
+
+    private static final long serialVersionUID = 1L;
+	private static final int ANCHO_VENTANA = 1024;
+    private static final int ALTO_VENTANA = 680;
+
+    // Dimensiones reales del campo en unidades 3D (metros virtuales)
+    // X: ancho (-34 a +34), Y: largo (-52 a +52), Z: altura (0 = suelo)
+    private static final double CAMPO_MITAD_X = 34.0;
+    private static final double CAMPO_MITAD_Y = 52.0;
+    private static final double PORTERIA_MITAD_X = 6.2;
+    private static final double PORTERIA_ALTO_Z = 3.2;
+    private static final double PORTERIA_FONDO_Y = 2.6;
+
+    // Cámara 3D en perspectiva
+    private double camX = 0;
+    private double camY = -68;
+    private double camZ = 42;
+    private double camTargetY = 0;
+    private static final double FOV = 680.0;
+
+    // Estado del balón en 3D
+    private double balonX = 0, balonY = 0, balonZ = 0.35;
+    private double balonVx = 0, balonVy = 0, balonVz = 0;
+    private static final double BALON_RADIO = 0.35;
+    private static final double GRAVEDAD = -26.0;
+
+    // Equipos
+    private final List<Jugador3D> equipoAzul = new ArrayList<>();
+    private final List<Jugador3D> equipoRojo = new ArrayList<>();
+    private Jugador3D jugadorControlado;
+
+    // Controles y carga de tiro
+    private final Set<Integer> teclas = new HashSet<>();
+    private boolean cargandoTiro = false;
+    private double potenciaTiro = 0.0;
+
+    // Marcador, tiempo y estado
+    private int golesAzul = 0;
+    private int golesRojo = 0;
+    private double tiempoRestante = 180.0; // 3 minutos de partido
+    private boolean partidoTerminado = false;
+    private String bannerTexto = "¡INICIO DEL PARTIDO!";
+    private int bannerTimer = 110;
+
+    private final Timer loop;
+
+    public Futbol3DCompleto() {
+        setPreferredSize(new Dimension(ANCHO_VENTANA, ALTO_VENTANA));
+        setBackground(new Color(18, 28, 38));
+        setFocusable(true);
+
+        inicializarEquipos();
+        colocarSaqueCentro();
+
+        addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                int code = e.getKeyCode();
+                teclas.add(code);
+
+                if (partidoTerminado) {
+                    if (code == KeyEvent.VK_R) {
+                        reiniciarPartido();
+                    }
+                    return;
+                }
+
+                if (code == KeyEvent.VK_SPACE && !cargandoTiro) {
+                    cargandoTiro = true;
+                    potenciaTiro = 0.25;
+                } else if (code == KeyEvent.VK_X || code == KeyEvent.VK_J) {
+                    hacerPase();
+                } else if (code == KeyEvent.VK_C || code == KeyEvent.VK_K) {
+                    cambiarJugadorMasCercano();
+                } else if (code == KeyEvent.VK_R) {
+                    reiniciarPartido();
+                }
+            }
+
+            @Override
+            public void keyReleased(KeyEvent e) {
+                int code = e.getKeyCode();
+                teclas.remove(code);
+
+                if (code == KeyEvent.VK_SPACE && cargandoTiro) {
+                    ejecutarChut(potenciaTiro);
+                    cargandoTiro = false;
+                    potenciaTiro = 0;
+                }
+            }
+        });
+
+        loop = new Timer(16, this); // ~60 FPS
+        loop.start();
+    }
+
+    private void inicializarEquipos() {
+        equipoAzul.clear();
+        equipoRojo.clear();
+
+        // Equipo Azul (Usuario) - ataca hacia +Y
+        equipoAzul.add(new Jugador3D("Portero", 1, true, true, 0, -49.5, 0, -49.5));
+        equipoAzul.add(new Jugador3D("Defensa", 4, true, false, -11, -24, -11, -24));
+        equipoAzul.add(new Jugador3D("Medio", 8, true, false, 10, -10, 10, -10));
+        equipoAzul.add(new Jugador3D("Delantero", 9, true, false, 0, -2, 0, -2));
+
+        // Equipo Rojo (IA) - ataca hacia -Y
+        equipoRojo.add(new Jugador3D("Portero IA", 1, false, true, 0, 49.5, 0, 49.5));
+        equipoRojo.add(new Jugador3D("Defensa IA", 5, false, false, 11, 24, 11, 24));
+        equipoRojo.add(new Jugador3D("Medio IA", 10, false, false, -10, 10, -10, 10));
+        equipoRojo.add(new Jugador3D("Delantero IA", 11, false, false, 0, 4, 0, 4));
+
+        jugadorControlado = equipoAzul.get(3);
+    }
+
+    private void reiniciarPartido() {
+        golesAzul = 0;
+        golesRojo = 0;
+        tiempoRestante = 180.0;
+        partidoTerminado = false;
+        cargandoTiro = false;
+        potenciaTiro = 0;
+        colocarSaqueCentro();
+        mostrarBanner("¡PARTIDO REINICIADO!", 90);
+    }
+
+    private void colocarSaqueCentro() {
+        balonX = 0;
+        balonY = 0;
+        balonZ = BALON_RADIO;
+        balonVx = 0;
+        balonVy = 0;
+        balonVz = 0;
+
+        for (Jugador3D j : equipoAzul) {
+            j.x = j.baseX;
+            j.y = j.baseY;
+            j.vx = 0;
+            j.vy = 0;
+        }
+        for (Jugador3D j : equipoRojo) {
+            j.x = j.baseX;
+            j.y = j.baseY;
+            j.vx = 0;
+            j.vy = 0;
+        }
+        jugadorControlado = equipoAzul.get(3);
+    }
+
+    private void mostrarBanner(String texto, int frames) {
+        bannerTexto = texto;
+        bannerTimer = frames;
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        double dt = 0.016;
+
+        if (!partidoTerminado) {
+            tiempoRestante -= dt;
+            if (tiempoRestante <= 0) {
+                tiempoRestante = 0;
+                partidoTerminado = true;
+                String res = golesAzul > golesRojo ? "¡VICTORIA AZUL!"
+                        : (golesRojo > golesAzul ? "¡VICTORIA ROJA!" : "¡EMPATE!");
+                mostrarBanner("FINAL DEL PARTIDO - " + res + " (Pulsa R)", 99999);
+            }
+
+            if (cargandoTiro) {
+                potenciaTiro = Math.min(1.0, potenciaTiro + dt * 1.45);
+            }
+
+            actualizarJugadorUsuario(dt);
+            actualizarIAAzul(dt);
+            actualizarIARojo(dt);
+            actualizarBalon(dt);
+            comprobarGolesYSaques();
+        }
+
+        actualizarCamara(dt);
+
+        if (bannerTimer > 0 && !partidoTerminado) {
+            bannerTimer--;
+            if (bannerTimer == 0) {
+                bannerTexto = "";
+            }
+        }
+
+        repaint();
+    }
+
+    private void actualizarJugadorUsuario(double dt) {
+        double mx = 0;
+        double my = 0;
+
+        if (teclas.contains(KeyEvent.VK_A) || teclas.contains(KeyEvent.VK_LEFT)) mx -= 1;
+        if (teclas.contains(KeyEvent.VK_D) || teclas.contains(KeyEvent.VK_RIGHT)) mx += 1;
+        if (teclas.contains(KeyEvent.VK_W) || teclas.contains(KeyEvent.VK_UP)) my += 1;
+        if (teclas.contains(KeyEvent.VK_S) || teclas.contains(KeyEvent.VK_DOWN)) my -= 1;
+
+        boolean sprint = teclas.contains(KeyEvent.VK_SHIFT) && jugadorControlado.stamina > 0.05;
+        if (sprint && (mx != 0 || my != 0)) {
+            jugadorControlado.stamina = Math.max(0, jugadorControlado.stamina - dt * 0.45);
+        } else {
+            jugadorControlado.stamina = Math.min(1.0, jugadorControlado.stamina + dt * 0.25);
+        }
+
+        double velMax = sprint ? 16.5 : 11.8;
+
+        if (mx != 0 || my != 0) {
+            double len = Math.hypot(mx, my);
+            mx /= len;
+            my /= len;
+            jugadorControlado.dirX = mx;
+            jugadorControlado.dirY = my;
+            jugadorControlado.vx = mx * velMax;
+            jugadorControlado.vy = my * velMax;
+        } else {
+            jugadorControlado.vx *= 0.78;
+            jugadorControlado.vy *= 0.78;
+        }
+
+        moverYLimitarJugador(jugadorControlado, dt);
+        conducirBalonSiCerca(jugadorControlado);
+    }
+
+    private void actualizarIAAzul(double dt) {
+        for (Jugador3D j : equipoAzul) {
+            if (j == jugadorControlado) continue;
+
+            if (j.esPortero) {
+                actualizarPorteroIA(j, -49.5, dt);
+                continue;
+            }
+
+            // Desmarque inteligente según dónde esté el balón
+            double objX = j.baseX + balonX * 0.35;
+            double objY = j.baseY + (balonY + 15) * 0.45;
+            objX = clamp(objX, -CAMPO_MITAD_X + 3, CAMPO_MITAD_X - 3);
+            objY = clamp(objY, -CAMPO_MITAD_Y + 6, CAMPO_MITAD_Y - 6);
+
+            moverHaciaPunto(j, objX, objY, 9.6, dt);
+            conducirBalonSiCerca(j);
+        }
+    }
+
+    private void actualizarIARojo(double dt) {
+        // Elegir el jugador de campo rojo más cercano al balón para presionar
+        Jugador3D presionador = null;
+        double mejorDist = Double.MAX_VALUE;
+        for (Jugador3D j : equipoRojo) {
+            if (j.esPortero) continue;
+            double d = Math.hypot(balonX - j.x, balonY - j.y);
+            if (d < mejorDist) {
+                mejorDist = d;
+                presionador = j;
+            }
+        }
+
+        for (Jugador3D j : equipoRojo) {
+            if (j.esPortero) {
+                actualizarPorteroIA(j, 49.5, dt);
+                continue;
+            }
+
+            if (j == presionador) {
+                moverHaciaPunto(j, balonX, balonY, 10.6, dt);
+                double distBalon = Math.hypot(balonX - j.x, balonY - j.y);
+                if (distBalon < 1.35 && balonZ < 1.6) {
+                    // Si tiene tiro claro a portería azul (-Y), chuta
+                    if (j.y < -12 && Math.abs(j.x) < 20) {
+                        double dx = (Math.random() - 0.5) * 7.0 - j.x;
+                        double dy = -CAMPO_MITAD_Y - j.y;
+                        double len = Math.hypot(dx, dy);
+                        balonVx = (dx / len) * 26.0;
+                        balonVy = (dy / len) * 26.0;
+                        balonVz = 4.5 + Math.random() * 3.0;
+                        mostrarBanner("¡Disparo rival!", 45);
+                    } else {
+                        // Conduce hacia portería azul
+                        double dx = -j.x * 0.4;
+                        double dy = -CAMPO_MITAD_Y - j.y;
+                        double len = Math.hypot(dx, dy);
+                        j.dirX = dx / len;
+                        j.dirY = dy / len;
+                        conducirBalonSiCerca(j);
+                    }
+                }
+            } else {
+                // Cobertura defensiva
+                double objX = j.baseX * 0.6 + balonX * 0.35;
+                double objY = Math.max(j.baseY * 0.65, balonY + 12);
+                objX = clamp(objX, -CAMPO_MITAD_X + 3, CAMPO_MITAD_X - 3);
+                objY = clamp(objY, -CAMPO_MITAD_Y + 8, CAMPO_MITAD_Y - 5);
+                moverHaciaPunto(j, objX, objY, 9.2, dt);
+            }
+        }
+    }
+
+    private void actualizarPorteroIA(Jugador3D portero, double lineaY, double dt) {
+        double targetX = clamp(balonX * 0.65, -PORTERIA_MITAD_X + 0.8, PORTERIA_MITAD_X - 0.8);
+        moverHaciaPunto(portero, targetX, lineaY, 8.5, dt);
+
+        double dist = Math.hypot(balonX - portero.x, balonY - portero.y);
+        if (dist < 1.5 && balonZ < PORTERIA_ALTO_Z) {
+            // Despeje hacia el centro del campo
+            double dirDespejeY = portero.esAzul ? 1.0 : -1.0;
+            balonVx = (Math.random() - 0.5) * 12.0;
+            balonVy = dirDespejeY * 22.0;
+            balonVz = 7.5;
+            mostrarBanner("¡PARADÓN DEL PORTERO!", 55);
+        }
+    }
+
+    private void moverHaciaPunto(Jugador3D j, double tx, double ty, double vel, double dt) {
+        double dx = tx - j.x;
+        double dy = ty - j.y;
+        double dist = Math.hypot(dx, dy);
+        if (dist > 0.35) {
+            j.dirX = dx / dist;
+            j.dirY = dy / dist;
+            j.vx = j.dirX * vel;
+            j.vy = j.dirY * vel;
+        } else {
+            j.vx *= 0.7;
+            j.vy *= 0.7;
+        }
+        moverYLimitarJugador(j, dt);
+    }
+
+    private void moverYLimitarJugador(Jugador3D j, double dt) {
+        j.x += j.vx * dt;
+        j.y += j.vy * dt;
+        j.x = clamp(j.x, -CAMPO_MITAD_X - 1.5, CAMPO_MITAD_X + 1.5);
+        j.y = clamp(j.y, -CAMPO_MITAD_Y - 1.5, CAMPO_MITAD_Y + 1.5);
+    }
+
+    private void conducirBalonSiCerca(Jugador3D j) {
+        if (balonZ > 1.4) return;
+        double dx = balonX - j.x;
+        double dy = balonY - j.y;
+        double dist = Math.hypot(dx, dy);
+        double radioContacto = 1.15;
+
+        if (dist < radioContacto) {
+            double frenteX = j.dirX;
+            double frenteY = j.dirY;
+            if (Math.hypot(frenteX, frenteY) < 0.01) {
+                frenteY = j.esAzul ? 1.0 : -1.0;
+            }
+            balonX = j.x + frenteX * 0.95;
+            balonY = j.y + frenteY * 0.95;
+            balonVx = j.vx * 1.08 + frenteX * 1.8;
+            balonVy = j.vy * 1.08 + frenteY * 1.8;
+        }
+    }
+
+    private void hacerPase() {
+        double distAlBalon = Math.hypot(balonX - jugadorControlado.x, balonY - jugadorControlado.y);
+        if (distAlBalon > 2.2 || balonZ > 1.8) return;
+
+        Jugador3D mejorCompanero = null;
+        double mejorPuntuacion = -9999;
+
+        for (Jugador3D comp : equipoAzul) {
+            if (comp == jugadorControlado || comp.esPortero) continue;
+            double dx = comp.x - jugadorControlado.x;
+            double dy = comp.y - jugadorControlado.y;
+            double dist = Math.hypot(dx, dy);
+            if (dist < 2.0) continue;
+
+            double alineacion = (dx * jugadorControlado.dirX + dy * jugadorControlado.dirY) / dist;
+            double score = alineacion * 30.0 - dist * 0.35;
+            if (score > mejorPuntuacion) {
+                mejorPuntuacion = score;
+                mejorCompanero = comp;
+            }
+        }
+
+        if (mejorCompanero != null) {
+            double dx = mejorCompanero.x - balonX;
+            double dy = mejorCompanero.y - balonY;
+            double dist = Math.hypot(dx, dy);
+            double velPase = clamp(dist * 1.15, 16.0, 28.0);
+
+            balonVx = (dx / dist) * velPase;
+            balonVy = (dy / dist) * velPase;
+            balonVz = 1.4;
+            jugadorControlado = mejorCompanero;
+        }
+    }
+
+    private void ejecutarChut(double potencia) {
+        double distAlBalon = Math.hypot(balonX - jugadorControlado.x, balonY - jugadorControlado.y);
+        if (distAlBalon > 2.2 || balonZ > 2.0) return;
+
+        double aimX = jugadorControlado.dirX;
+        double aimY = jugadorControlado.dirY;
+        if (Math.hypot(aimX, aimY) < 0.05) {
+            aimX = 0;
+            aimY = 1;
+        }
+
+        // Ligera asistencia hacia portería rival si está mirando hacia delante
+        if (aimY > 0.25 && balonY > 0) {
+            double porteriaX = clamp(balonX * 0.4, -PORTERIA_MITAD_X + 1.0, PORTERIA_MITAD_X - 1.0);
+            double toGoalX = porteriaX - balonX;
+            double toGoalY = CAMPO_MITAD_Y - balonY;
+            double len = Math.hypot(toGoalX, toGoalY);
+            aimX = aimX * 0.65 + (toGoalX / len) * 0.35;
+            aimY = aimY * 0.65 + (toGoalY / len) * 0.35;
+            double norm = Math.hypot(aimX, aimY);
+            aimX /= norm;
+            aimY /= norm;
+        }
+
+        double velHorizontal = 19.0 + potencia * 21.0;
+        double velVertical = 2.2 + potencia * 11.5;
+
+        balonVx = aimX * velHorizontal;
+        balonVy = aimY * velHorizontal;
+        balonVz = velVertical;
+        mostrarBanner(potencia > 0.75 ? "¡CAÑONAZO!" : "¡DISPARO!", 35);
+    }
+
+    private void cambiarJugadorMasCercano() {
+        Jugador3D masCercano = jugadorControlado;
+        double mejorDist = Double.MAX_VALUE;
+        for (Jugador3D j : equipoAzul) {
+            if (j.esPortero) continue;
+            double d = Math.hypot(balonX - j.x, balonY - j.y);
+            if (d < mejorDist) {
+                mejorDist = d;
+                masCercano = j;
+            }
+        }
+        jugadorControlado = masCercano;
+    }
+
+    private void actualizarBalon(double dt) {
+        // Gravedad y altura Z
+        if (balonZ > BALON_RADIO || balonVz > 0) {
+            balonVz += GRAVEDAD * dt;
+        }
+
+        balonX += balonVx * dt;
+        balonY += balonVy * dt;
+        balonZ += balonVz * dt;
+
+        // Bote en el césped
+        if (balonZ <= BALON_RADIO) {
+            balonZ = BALON_RADIO;
+            if (balonVz < 0) {
+                if (Math.abs(balonVz) > 2.2) {
+                    balonVz = -balonVz * 0.56;
+                } else {
+                    balonVz = 0;
+                }
+            }
+            // Rozamiento del césped
+            balonVx *= Math.pow(0.42, dt);
+            balonVy *= Math.pow(0.42, dt);
+        } else {
+            // Resistencia del aire
+            balonVx *= Math.pow(0.86, dt);
+            balonVy *= Math.pow(0.86, dt);
+        }
+
+        // Rebote en los postes y larguero
+        comprobarPostes(CAMPO_MITAD_Y);
+        comprobarPostes(-CAMPO_MITAD_Y);
+    }
+
+    private void comprobarPostes(double lineaY) {
+        if (Math.abs(balonY - lineaY) < 0.65 && balonZ <= PORTERIA_ALTO_Z + 0.3) {
+            // Poste izquierdo o derecho
+            if (Math.abs(Math.abs(balonX) - PORTERIA_MITAD_X) < 0.55) {
+                balonVx = -balonVx * 0.75;
+                balonVy = -balonVy * 0.75;
+                mostrarBanner("¡AL PALO!", 50);
+            }
+            // Larguero
+            if (Math.abs(balonX) <= PORTERIA_MITAD_X && Math.abs(balonZ - PORTERIA_ALTO_Z) < 0.45) {
+                balonVz = -balonVz * 0.7;
+                balonVy = -balonVy * 0.7;
+                mostrarBanner("¡AL LARGUERO!", 50);
+            }
+        }
+    }
+
+    private void comprobarGolesYSaques() {
+        boolean dentroAncho = Math.abs(balonX) < PORTERIA_MITAD_X - 0.2;
+        boolean dentroAlto = balonZ < PORTERIA_ALTO_Z;
+
+        // Gol en portería Norte (+Y) -> Punto para Azul
+        if (balonY > CAMPO_MITAD_Y + BALON_RADIO && dentroAncho && dentroAlto) {
+            golesAzul++;
+            mostrarBanner("¡¡GOOOOL DEL EQUIPO AZUL!! (" + golesAzul + " - " + golesRojo + ")", 120);
+            colocarSaqueCentro();
+            return;
+        }
+
+        // Gol en portería Sur (-Y) -> Punto para Rojo
+        if (balonY < -CAMPO_MITAD_Y - BALON_RADIO && dentroAncho && dentroAlto) {
+            golesRojo++;
+            mostrarBanner("¡GOL DEL EQUIPO ROJO! (" + golesAzul + " - " + golesRojo + ")", 120);
+            colocarSaqueCentro();
+            return;
+        }
+
+        // Saque de banda / fondo si sale del terreno
+        if (Math.abs(balonX) > CAMPO_MITAD_X + 1.2 || Math.abs(balonY) > CAMPO_MITAD_Y + 1.5) {
+            balonX = clamp(balonX, -CAMPO_MITAD_X + 2.0, CAMPO_MITAD_X - 2.0);
+            balonY = clamp(balonY, -CAMPO_MITAD_Y + 2.0, CAMPO_MITAD_Y - 2.0);
+            balonZ = BALON_RADIO;
+            balonVx = 0;
+            balonVy = 0;
+            balonVz = 0;
+            mostrarBanner("Saque rápido", 45);
+        }
+    }
+
+    private void actualizarCamara(double dt) {
+        double objetivoX = balonX * 0.55;
+        double objetivoTargetY = clamp(balonY * 0.65, -26, 26);
+        double objetivoCamY = objetivoTargetY - 64.0;
+
+        camX += (objetivoX - camX) * Math.min(1.0, dt * 4.5);
+        camTargetY += (objetivoTargetY - camTargetY) * Math.min(1.0, dt * 4.5);
+        camY += (objetivoCamY - camY) * Math.min(1.0, dt * 4.5);
+    }
+
+    // Proyección 3D -> 2D con cámara inclinada mirando al campo
+    private Point3DProj proyectar(double wx, double wy, double wz) {
+        double dx = wx - camX;
+        double dy = wy - camY;
+        double dz = wz - camZ;
+
+        // Vector dirección cámara hacia (camX, camTargetY, 0)
+        double lookY = camTargetY - camY;
+        double lookZ = -camZ;
+        double len = Math.hypot(lookY, lookZ);
+        double fy = lookY / len;
+        double fz = lookZ / len;
+
+        // Eje vertical cámara (up) perpendicular a forward
+        double uy = -fz;
+        double uz = fy;
+
+        double depth = dy * fy + dz * fz;
+        if (depth < 1.0) depth = 1.0;
+
+        double camSpaceX = dx;
+        double camSpaceY = dy * uy + dz * uz;
+
+        double escala = FOV / depth;
+        int sx = (int) (ANCHO_VENTANA / 2.0 + camSpaceX * escala);
+        int sy = (int) (ALTO_VENTANA * 0.54 - camSpaceY * escala);
+
+        return new Point3DProj(sx, sy, escala);
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g;
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        dibujarEstadioYCésped(g2);
+        dibujarPorteria3D(g2, CAMPO_MITAD_Y, true);
+        dibujarEntidadesOrdenadasPorProfundidad(g2);
+        dibujarPorteria3D(g2, -CAMPO_MITAD_Y, false);
+        dibujarHUD(g2);
+    }
+
+    private void dibujarEstadioYCésped(Graphics2D g2) {
+        // Fondo grada oscura
+        GradientPaint cielo = new GradientPaint(0, 0, new Color(15, 25, 38), 0, 260, new Color(32, 52, 72));
+        g2.setPaint(cielo);
+        g2.fillRect(0, 0, ANCHO_VENTANA, ALTO_VENTANA);
+
+        // Césped exterior
+        dibujarQuad3D(g2, -CAMPO_MITAD_X - 5, -CAMPO_MITAD_Y - 5, CAMPO_MITAD_X + 5, CAMPO_MITAD_Y + 5,
+                new Color(28, 112, 42));
+
+        // Franjas de césped dentro del campo
+        int franjas = 12;
+        double pasoY = (CAMPO_MITAD_Y * 2) / franjas;
+        for (int i = 0; i < franjas; i++) {
+            double y1 = -CAMPO_MITAD_Y + i * pasoY;
+            double y2 = y1 + pasoY;
+            Color c = (i % 2 == 0) ? new Color(42, 152, 56) : new Color(35, 134, 48);
+            dibujarQuad3D(g2, -CAMPO_MITAD_X, y1, CAMPO_MITAD_X, y2, c);
+        }
+
+        // Líneas blancas del terreno
+        g2.setColor(new Color(245, 245, 245, 220));
+        g2.setStroke(new BasicStroke(2.2f));
+
+        // Perímetro
+        dibujarLinea3D(g2, -CAMPO_MITAD_X, -CAMPO_MITAD_Y, 0, CAMPO_MITAD_X, -CAMPO_MITAD_Y, 0);
+        dibujarLinea3D(g2, CAMPO_MITAD_X, -CAMPO_MITAD_Y, 0, CAMPO_MITAD_X, CAMPO_MITAD_Y, 0);
+        dibujarLinea3D(g2, CAMPO_MITAD_X, CAMPO_MITAD_Y, 0, -CAMPO_MITAD_X, CAMPO_MITAD_Y, 0);
+        dibujarLinea3D(g2, -CAMPO_MITAD_X, CAMPO_MITAD_Y, 0, -CAMPO_MITAD_X, -CAMPO_MITAD_Y, 0);
+
+        // Medio campo y círculo central
+        dibujarLinea3D(g2, -CAMPO_MITAD_X, 0, 0, CAMPO_MITAD_X, 0, 0);
+        dibujarCirculoSuelo3D(g2, 0, 0, 9.15, 32);
+
+        // Áreas
+        double areaX = 16.5;
+        double areaY = 14.0;
+        dibujarRectanguloSuelo3D(g2, -areaX, CAMPO_MITAD_Y - areaY, areaX, CAMPO_MITAD_Y);
+        dibujarRectanguloSuelo3D(g2, -areaX, -CAMPO_MITAD_Y, areaX, -CAMPO_MITAD_Y + areaY);
+    }
+
+    private void dibujarPorteria3D(Graphics2D g2, double lineaY, boolean esNorte) {
+        double dirFondo = esNorte ? PORTERIA_FONDO_Y : -PORTERIA_FONDO_Y;
+        double yFondo = lineaY + dirFondo;
+
+        // Red semitransparente
+        g2.setColor(new Color(255, 255, 255, 45));
+        Polygon redFondo = new Polygon();
+        Point3DProj p1 = proyectar(-PORTERIA_MITAD_X, yFondo, 0);
+        Point3DProj p2 = proyectar(PORTERIA_MITAD_X, yFondo, 0);
+        Point3DProj p3 = proyectar(PORTERIA_MITAD_X, yFondo, PORTERIA_ALTO_Z);
+        Point3DProj p4 = proyectar(-PORTERIA_MITAD_X, yFondo, PORTERIA_ALTO_Z);
+        redFondo.addPoint(p1.x, p1.y);
+        redFondo.addPoint(p2.x, p2.y);
+        redFondo.addPoint(p3.x, p3.y);
+        redFondo.addPoint(p4.x, p4.y);
+        g2.fillPolygon(redFondo);
+
+        // Soportes traseros
+        g2.setColor(new Color(200, 200, 200, 170));
+        g2.setStroke(new BasicStroke(1.6f));
+        dibujarLinea3D(g2, -PORTERIA_MITAD_X, lineaY, 0, -PORTERIA_MITAD_X, yFondo, 0);
+        dibujarLinea3D(g2, PORTERIA_MITAD_X, lineaY, 0, PORTERIA_MITAD_X, yFondo, 0);
+        dibujarLinea3D(g2, -PORTERIA_MITAD_X, yFondo, 0, PORTERIA_MITAD_X, yFondo, 0);
+        dibujarLinea3D(g2, -PORTERIA_MITAD_X, lineaY, PORTERIA_ALTO_Z, -PORTERIA_MITAD_X, yFondo, PORTERIA_ALTO_Z);
+        dibujarLinea3D(g2, PORTERIA_MITAD_X, lineaY, PORTERIA_ALTO_Z, PORTERIA_MITAD_X, yFondo, PORTERIA_ALTO_Z);
+        dibujarLinea3D(g2, -PORTERIA_MITAD_X, yFondo, 0, -PORTERIA_MITAD_X, yFondo, PORTERIA_ALTO_Z);
+        dibujarLinea3D(g2, PORTERIA_MITAD_X, yFondo, 0, PORTERIA_MITAD_X, yFondo, PORTERIA_ALTO_Z);
+        dibujarLinea3D(g2, -PORTERIA_MITAD_X, yFondo, PORTERIA_ALTO_Z, PORTERIA_MITAD_X, yFondo, PORTERIA_ALTO_Z);
+
+        // Postes principales y larguero
+        g2.setColor(Color.WHITE);
+        g2.setStroke(new BasicStroke(3.4f));
+        dibujarLinea3D(g2, -PORTERIA_MITAD_X, lineaY, 0, -PORTERIA_MITAD_X, lineaY, PORTERIA_ALTO_Z);
+        dibujarLinea3D(g2, PORTERIA_MITAD_X, lineaY, 0, PORTERIA_MITAD_X, lineaY, PORTERIA_ALTO_Z);
+        dibujarLinea3D(g2, -PORTERIA_MITAD_X, lineaY, PORTERIA_ALTO_Z, PORTERIA_MITAD_X, lineaY, PORTERIA_ALTO_Z);
+    }
+
+    private void dibujarEntidadesOrdenadasPorProfundidad(Graphics2D g2) {
+        List<EntidadRender> lista = new ArrayList<>();
+        for (Jugador3D j : equipoAzul) {
+            lista.add(new EntidadRender(j.y, j, false));
+        }
+        for (Jugador3D j : equipoRojo) {
+            lista.add(new EntidadRender(j.y, j, false));
+        }
+        lista.add(new EntidadRender(balonY, null, true));
+
+        // Pintar primero los que están más lejos (+Y)
+        lista.sort((a, b) -> Double.compare(b.y, a.y));
+
+        for (EntidadRender item : lista) {
+            if (item.esBalon) {
+                dibujarBalon3D(g2);
+            } else {
+                dibujarJugador3D(g2, item.jugador);
+            }
+        }
+    }
+
+    private void dibujarJugador3D(Graphics2D g2, Jugador3D j) {
+        Point3DProj pies = proyectar(j.x, j.y, 0);
+        Point3DProj cabeza = proyectar(j.x, j.y, 1.85);
+        int alturaPx = Math.max(12, pies.y - cabeza.y);
+        int anchoPx = Math.max(8, (int) (alturaPx * 0.48));
+
+        // Sombra en el suelo
+        g2.setColor(new Color(0, 0, 0, 85));
+        g2.fillOval(pies.x - anchoPx / 2, pies.y - anchoPx / 4, anchoPx, anchoPx / 2);
+
+        // Aro indicador si es el jugador controlado
+        if (j == jugadorControlado) {
+            g2.setColor(new Color(255, 230, 40, 220));
+            g2.setStroke(new BasicStroke(2.2f));
+            g2.drawOval(pies.x - anchoPx, pies.y - anchoPx / 2, anchoPx * 2, anchoPx);
+        }
+
+        // Cuerpo / camiseta
+        Color camiseta = j.esAzul
+                ? (j.esPortero ? new Color(0, 190, 165) : new Color(25, 110, 245))
+                : (j.esPortero ? new Color(245, 175, 25) : new Color(225, 45, 45));
+        g2.setColor(camiseta);
+        g2.fillRoundRect(pies.x - anchoPx / 2, cabeza.y + alturaPx / 4, anchoPx, (int) (alturaPx * 0.65), 6, 6);
+
+        // Cabeza
+        int rCabeza = Math.max(5, anchoPx / 2);
+        g2.setColor(new Color(240, 195, 155));
+        g2.fillOval(pies.x - rCabeza / 2, cabeza.y, rCabeza, rCabeza);
+
+        // Dorsal encima
+        g2.setColor(Color.WHITE);
+        g2.setFont(new Font("SansSerif", Font.BOLD, 10));
+        g2.drawString(String.valueOf(j.dorsal), pies.x - 4, cabeza.y - 3);
+    }
+
+    private void dibujarBalon3D(Graphics2D g2) {
+        Point3DProj sombra = proyectar(balonX, balonY, 0);
+        Point3DProj bola = proyectar(balonX, balonY, balonZ);
+        int radioPx = Math.max(4, (int) (BALON_RADIO * bola.escala));
+
+        // Sombra en el suelo (se encoge cuanto más alto sube el balón)
+        double factorAltura = clamp(1.0 - balonZ / 16.0, 0.35, 1.0);
+        int radioSombra = Math.max(3, (int) (radioPx * factorAltura));
+        g2.setColor(new Color(0, 0, 0, 110));
+        g2.fillOval(sombra.x - radioSombra, sombra.y - radioSombra / 2, radioSombra * 2, radioSombra);
+
+        // Balón 3D
+        g2.setColor(Color.WHITE);
+        g2.fillOval(bola.x - radioPx, bola.y - radioPx, radioPx * 2, radioPx * 2);
+        g2.setColor(Color.BLACK);
+        g2.setStroke(new BasicStroke(1.2f));
+        g2.drawOval(bola.x - radioPx, bola.y - radioPx, radioPx * 2, radioPx * 2);
+    }
+
+    private void dibujarHUD(Graphics2D g2) {
+        // Panel superior marcador
+        g2.setColor(new Color(10, 15, 24, 210));
+        g2.fillRoundRect(ANCHO_VENTANA / 2 - 185, 12, 370, 44, 14, 14);
+
+        int mins = (int) (tiempoRestante / 60);
+        int segs = (int) (tiempoRestante % 60);
+        String reloj = String.format("%02d:%02d", mins, segs);
+
+        g2.setFont(new Font("SansSerif", Font.BOLD, 18));
+        g2.setColor(new Color(80, 170, 255));
+        g2.drawString("AZUL " + golesAzul, ANCHO_VENTANA / 2 - 160, 40);
+
+        g2.setColor(Color.WHITE);
+        g2.drawString(reloj, ANCHO_VENTANA / 2 - 26, 40);
+
+        g2.setColor(new Color(255, 95, 95));
+        g2.drawString(golesRojo + " ROJO", ANCHO_VENTANA / 2 + 75, 40);
+
+        // Barra de resistencia y potencia abajo a la izquierda
+        g2.setColor(new Color(10, 15, 24, 195));
+        g2.fillRoundRect(16, ALTO_VENTANA - 66, 235, 50, 12, 12);
+
+        g2.setColor(Color.WHITE);
+        g2.setFont(new Font("SansSerif", Font.BOLD, 11));
+        g2.drawString("SPRINT (" + jugadorControlado.nombre + ")", 26, ALTO_VENTANA - 48);
+        g2.setColor(Color.DARK_GRAY);
+        g2.fillRect(26, ALTO_VENTANA - 42, 120, 8);
+        g2.setColor(new Color(60, 220, 120));
+        g2.fillRect(26, ALTO_VENTANA - 42, (int) (120 * jugadorControlado.stamina), 8);
+
+        g2.setColor(Color.WHITE);
+        g2.drawString("POTENCIA TIRO", 26, ALTO_VENTANA - 24);
+        g2.setColor(Color.DARK_GRAY);
+        g2.fillRect(118, ALTO_VENTANA - 32, 118, 9);
+        g2.setColor(potenciaTiro > 0.75 ? Color.RED : Color.ORANGE);
+        g2.fillRect(118, ALTO_VENTANA - 32, (int) (118 * potenciaTiro), 9);
+
+        // Ayuda controles abajo a la derecha
+        g2.setColor(new Color(10, 15, 24, 195));
+        g2.fillRoundRect(ANCHO_VENTANA - 430, ALTO_VENTANA - 44, 414, 28, 10, 10);
+        g2.setColor(new Color(230, 230, 230));
+        g2.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        g2.drawString("WASD/Flechas: Mover | SHIFT: Sprint | X: Pase | C: Cambiar | ESPACIO: Chutar",
+                ANCHO_VENTANA - 420, ALTO_VENTANA - 26);
+
+        // Banner central de eventos
+        if (!bannerTexto.isEmpty()) {
+            g2.setFont(new Font("SansSerif", Font.BOLD, 20));
+            int w = g2.getFontMetrics().stringWidth(bannerTexto);
+            g2.setColor(new Color(0, 0, 0, 185));
+            g2.fillRoundRect(ANCHO_VENTANA / 2 - w / 2 - 18, 70, w + 36, 38, 12, 12);
+            g2.setColor(Color.YELLOW);
+            g2.drawString(bannerTexto, ANCHO_VENTANA / 2 - w / 2, 95);
+        }
+    }
+
+    private void dibujarQuad3D(Graphics2D g2, double x1, double y1, double x2, double y2, Color c) {
+        Point3DProj p1 = proyectar(x1, y1, 0);
+        Point3DProj p2 = proyectar(x2, y1, 0);
+        Point3DProj p3 = proyectar(x2, y2, 0);
+        Point3DProj p4 = proyectar(x1, y2, 0);
+        Polygon poly = new Polygon(
+                new int[]{p1.x, p2.x, p3.x, p4.x},
+                new int[]{p1.y, p2.y, p3.y, p4.y}, 4);
+        g2.setColor(c);
+        g2.fillPolygon(poly);
+    }
+
+    private void dibujarLinea3D(Graphics2D g2, double x1, double y1, double z1, double x2, double y2, double z2) {
+        Point3DProj p1 = proyectar(x1, y1, z1);
+        Point3DProj p2 = proyectar(x2, y2, z2);
+        g2.drawLine(p1.x, p1.y, p2.x, p2.y);
+    }
+
+    private void dibujarRectanguloSuelo3D(Graphics2D g2, double x1, double y1, double x2, double y2) {
+        dibujarLinea3D(g2, x1, y1, 0, x2, y1, 0);
+        dibujarLinea3D(g2, x2, y1, 0, x2, y2, 0);
+        dibujarLinea3D(g2, x2, y2, 0, x1, y2, 0);
+        dibujarLinea3D(g2, x1, y2, 0, x1, y1, 0);
+    }
+
+    private void dibujarCirculoSuelo3D(Graphics2D g2, double cx, double cy, double radio, int pasos) {
+        for (int i = 0; i < pasos; i++) {
+            double a1 = (2 * Math.PI * i) / pasos;
+            double a2 = (2 * Math.PI * (i + 1)) / pasos;
+            dibujarLinea3D(g2,
+                    cx + Math.cos(a1) * radio, cy + Math.sin(a1) * radio, 0,
+                    cx + Math.cos(a2) * radio, cy + Math.sin(a2) * radio, 0);
+        }
+    }
+
+    private static double clamp(double val, double min, double max) {
+        return Math.max(min, Math.min(max, val));
+    }
+
+    private static class Point3DProj {
+        final int x, y;
+        final double escala;
+
+        Point3DProj(int x, int y, double escala) {
+            this.x = x;
+            this.y = y;
+            this.escala = escala;
+        }
+    }
+
+    private static class EntidadRender {
+        final double y;
+        final Jugador3D jugador;
+        final boolean esBalon;
+
+        EntidadRender(double y, Jugador3D jugador, boolean esBalon) {
+            this.y = y;
+            this.jugador = jugador;
+            this.esBalon = esBalon;
+        }
+    }
+
+    private static class Jugador3D {
+        final String nombre;
+        final int dorsal;
+        final boolean esAzul;
+        final boolean esPortero;
+        final double baseX, baseY;
+        double x, y;
+        double vx = 0, vy = 0;
+        double dirX = 0, dirY = 1;
+        double stamina = 1.0;
+
+        Jugador3D(String nombre, int dorsal, boolean esAzul, boolean esPortero,
+                  double x, double y, double baseX, double baseY) {
+            this.nombre = nombre;
+            this.dorsal = dorsal;
+            this.esAzul = esAzul;
+            this.esPortero = esPortero;
+            this.x = x;
+            this.y = y;
+            this.baseX = baseX;
+            this.baseY = baseY;
+        }
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            JFrame ventana = new JFrame("Fútbol 3D - Eclipse Edition");
+            ventana.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            ventana.setResizable(false);
+            ventana.add(new Futbol3DCompleto());
+            ventana.pack();
+            ventana.setLocationRelativeTo(null);
+            ventana.setVisible(true);
+        });
+    }
+}

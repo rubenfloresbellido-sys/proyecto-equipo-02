@@ -1,0 +1,4 @@
+INDEX VERSION 1.134+/home/ruben/Escritorio/proyecto-equipo-02/.metadata/.plugins/org.eclipse.jdt.core
+2273843764.index
+2426517792.index
+1865797976.index

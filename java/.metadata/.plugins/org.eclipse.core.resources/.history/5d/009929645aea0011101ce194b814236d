@@ -1,0 +1,153 @@
+package ejercicioss;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+
+public class Juego3D extends JPanel implements ActionListener, KeyListener {
+
+    private static final long serialVersionUID = 1L;
+
+    static final int ANCHO = 800;
+    static final int ALTO = 500;
+
+    // Mapa: 1 = pared, 0 = suelo libre
+    int[][] mapa = {
+        {1,1,1,1,1,1,1,1,1,1},
+        {1,0,0,0,0,0,0,0,0,1},
+        {1,0,1,1,0,0,1,1,0,1},
+        {1,0,1,0,0,0,0,1,0,1},
+        {1,0,0,0,1,1,0,0,0,1},
+        {1,0,0,0,1,1,0,0,0,1},
+        {1,0,1,0,0,0,0,1,0,1},
+        {1,0,1,1,0,0,1,1,0,1},
+        {1,0,0,0,0,0,0,0,0,1},
+        {1,1,1,1,1,1,1,1,1,1}
+    };
+
+    // Posición y dirección del jugador
+    double px = 1.5, py = 1.5;
+    double angulo = 0;
+    double fov = Math.PI / 3;   // campo de visión (60 grados)
+
+    double velocidad = 0.05;
+    double giro = 0.04;
+
+    boolean izquierda, derecha, arriba, abajo;
+
+    Timer timer;
+
+    public Juego3D() {
+        setPreferredSize(new Dimension(ANCHO, ALTO));
+        setFocusable(true);
+        addKeyListener(this);
+
+        timer = new Timer(16, this);
+        timer.start();
+    }
+
+    // Dibuja la vista en 3D
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        // Techo
+        g.setColor(new Color(60, 60, 60));
+        g.fillRect(0, 0, ANCHO, ALTO / 2);
+
+        // Suelo
+        g.setColor(new Color(100, 80, 50));
+        g.fillRect(0, ALTO / 2, ANCHO, ALTO / 2);
+
+        // Lanzamos un "rayo" por cada columna de la pantalla
+        for (int col = 0; col < ANCHO; col++) {
+            double anguloRayo = angulo - fov / 2 + fov * col / ANCHO;
+
+            double dist = 0;
+            boolean choca = false;
+
+            // Avanzamos el rayo poco a poco hasta chocar con una pared
+            while (!choca && dist < 20) {
+                dist += 0.02;
+                int mx = (int) (px + Math.cos(anguloRayo) * dist);
+                int my = (int) (py + Math.sin(anguloRayo) * dist);
+                if (mapa[my][mx] == 1) {
+                    choca = true;
+                }
+            }
+
+            // Corrige el efecto "ojo de pez"
+            dist = dist * Math.cos(anguloRayo - angulo);
+
+            // Cuanto más lejos, más baja la pared
+            int altura = (int) (ALTO / dist);
+            int y1 = ALTO / 2 - altura / 2;
+
+            // Cuanto más lejos, más oscura
+            int brillo = (int) Math.max(30, 255 - dist * 30);
+            g.setColor(new Color(0, brillo / 2, brillo));
+            g.drawLine(col, y1, col, y1 + altura);
+        }
+
+        // Texto de ayuda
+        g.setColor(Color.WHITE);
+        g.setFont(new Font("Arial", Font.BOLD, 16));
+        g.drawString("Flechas: arriba/abajo = andar, izquierda/derecha = girar", 10, 20);
+    }
+
+    // Lógica del juego (cada frame)
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        if (izquierda) angulo -= giro;
+        if (derecha)   angulo += giro;
+
+        double dx = 0, dy = 0;
+        if (arriba) {
+            dx = Math.cos(angulo) * velocidad;
+            dy = Math.sin(angulo) * velocidad;
+        }
+        if (abajo) {
+            dx = -Math.cos(angulo) * velocidad;
+            dy = -Math.sin(angulo) * velocidad;
+        }
+
+        // Colisiones: solo nos movemos si no hay pared
+        if (mapa[(int) py][(int) (px + dx)] == 0) px += dx;
+        if (mapa[(int) (py + dy)][(int) px] == 0) py += dy;
+
+        repaint();
+    }
+
+    // Teclado
+    @Override
+    public void keyPressed(KeyEvent e) {
+        int tecla = e.getKeyCode();
+        if (tecla == KeyEvent.VK_LEFT)  izquierda = true;
+        if (tecla == KeyEvent.VK_RIGHT) derecha = true;
+        if (tecla == KeyEvent.VK_UP)    arriba = true;
+        if (tecla == KeyEvent.VK_DOWN)  abajo = true;
+    }
+
+    @Override
+    public void keyReleased(KeyEvent e) {
+        int tecla = e.getKeyCode();
+        if (tecla == KeyEvent.VK_LEFT)  izquierda = false;
+        if (tecla == KeyEvent.VK_RIGHT) derecha = false;
+        if (tecla == KeyEvent.VK_UP)    arriba = false;
+        if (tecla == KeyEvent.VK_DOWN)  abajo = false;
+    }
+
+    @Override
+    public void keyTyped(KeyEvent e) {}
+
+    // Crea la ventana
+    public static void main(String[] args) {
+        JFrame ventana = new JFrame("Mi primer juego 3D");
+        ventana.add(new Juego3D());
+        ventana.pack();
+        ventana.setResizable(false);
+        ventana.setLocationRelativeTo(null);
+        ventana.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        ventana.setVisible(true);
+    }
+}

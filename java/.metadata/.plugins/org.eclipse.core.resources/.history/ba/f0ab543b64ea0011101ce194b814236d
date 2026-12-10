@@ -1,0 +1,1513 @@
+package ejercicioss;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.util.Arrays;
+import java.util.Random;
+
+public class Futbol3D extends JPanel implements ActionListener, KeyListener {
+
+    private static final long serialVersionUID = 1L;
+
+    // ------------------------------------------------------------
+    // MEDIDAS DEL CAMPO (en píxeles)
+    // ------------------------------------------------------------
+    static final int ANCHO = 1100;
+    static final int ALTO = 720;
+
+    static final int IZQ = 50, DER = 1050, ARR = 90, ABA = 690;   // líneas del campo
+    static final int LARGO = DER - IZQ;
+    static final int ANCHO_CAMPO = ABA - ARR;
+    static final int CX = (IZQ + DER) / 2;
+    static final int CY = (ARR + ABA) / 2;
+
+    static final int PORTERIA = 120;          // ancho de la portería
+    static final int AREA_FONDO = 150;        // área grande
+    static final int AREA_ANCHO = 340;
+    static final int AREA_PEQ_FONDO = 50;     // área pequeña
+    static final int AREA_PEQ_ANCHO = 160;
+    static final int PENALTI_DIST = 100;      // distancia del punto de penalti a la línea de gol
+    static final int RADIO_CENTRO = 80;
+
+    // ------------------------------------------------------------
+    // TIEMPO: cada parte de 45 minutos dura SEGUNDOS_POR_PARTE segundos reales
+    // (cámbialo si quieres que el tiempo pase más rápido o más lento)
+    // ------------------------------------------------------------
+    static final int SEGUNDOS_POR_PARTE = 90;
+    static final int FRAMES_POR_MINUTO = SEGUNDOS_POR_PARTE * 60 / 45;
+
+    // Estados del partido
+    static final int ESPERA = 0, JUGANDO = 1, GOL = 2, DESCANSO = 3, FINAL = 4;
+    int estado = ESPERA;
+
+    // Posiciones en el campo
+    static final int PORTERO = 0, DEFENSA = 1, MEDIO = 2, DELANTERO = 3;
+
+    // Formación 4-4-2: {fx, fy} (fx = 0 es la portería propia, fy = 0 es la banda de arriba)
+    static final double[][] FORMACION = {
+        {0.03, 0.50},
+        {0.20, 0.15}, {0.20, 0.38}, {0.20, 0.62}, {0.20, 0.85},
+        {0.45, 0.15}, {0.45, 0.38}, {0.45, 0.62}, {0.45, 0.85},
+        {0.65, 0.35}, {0.65, 0.65}
+    };
+    static final int[] ROLES = {
+        PORTERO,
+        DEFENSA, DEFENSA, DEFENSA, DEFENSA,
+        MEDIO, MEDIO, MEDIO, MEDIO,
+        DELANTERO, DELANTERO
+    };
+
+    // ------------------------------------------------------------
+    // CLASES INTERNAS
+    // ------------------------------------------------------------
+    static class Jugador {
+        int equipo, rol;
+        double fx, fy;            // posición en la formación
+        double x, y;              // posición real
+        double dx = 1, dy = 0;    // hacia dónde mira
+        int cooldown;             // frames sin poder coger el balón
+        int timerAccion;          // frames de espera antes de pasar / tirar
+        int amarillas;
+        boolean activo = true;    // false = expulsado
+        double vel, fase;         // velocidad y fase de la carrera (animación)
+    }
+
+    static class Balon {
+        double x, y, vx, vy;
+        double z, vz;            // altura del balón y velocidad vertical
+    }
+
+    // ------------------------------------------------------------
+    // VARIABLES DEL JUEGO
+    // ------------------------------------------------------------
+    Jugador[] jugadores = new Jugador[22];   // 0-10 equipo azul (tú), 11-21 equipo rojo
+    Balon balon = new Balon();
+    Jugador poseedor;            // quién lleva el balón (null = balón suelto)
+    Jugador controlado;          // el jugador que manejas tú
+    int ultimoToque = 0;         // equipo que tocó el balón por última vez
+
+    int[] goles = new int[2];
+    int[] faltas = new int[2];
+    int[] amarillas = new int[2];
+    int[] rojas = new int[2];
+
+    int parte = 1;
+    int framesParte = 0;
+    int tiempoExtra = 1;
+    boolean invertido = false;   // true en la 2ª parte (los equipos cambian de campo)
+
+    // Saques (banda, córner, puerta, falta, penalti, centro)
+    boolean saqueActivo = false;
+    String tipoSaque = "";
+    int equipoSaque;
+    Jugador sacador;
+    int retrasoSaque;
+    double spotX, spotY, distLibre;
+
+    int equipoGol, timerEstado;
+    String mensaje = "";
+    int timerMensaje = 0;
+
+    boolean izq, der, arr, aba, teclaEntrada;
+    boolean demo = false;        // modo demo: la CPU juega los dos equipos
+    boolean pausa = false;
+
+    Random random = new Random();
+    Timer timer;
+
+    public Futbol3D() {
+        setPreferredSize(new Dimension(ANCHO, ALTO));
+        setFocusable(true);
+        addKeyListener(this);
+
+        for (int eq = 0; eq < 2; eq++) {
+            for (int i = 0; i < 11; i++) {
+                Jugador p = new Jugador();
+                p.equipo = eq;
+                p.rol = ROLES[i];
+                p.fx = FORMACION[i][0];
+                p.fy = FORMACION[i][1];
+                jugadores[eq * 11 + i] = p;
+            }
+        }
+        recolocarInicio(0);
+
+        timer = new Timer(16, this);
+        timer.start();
+    }
+
+    // ------------------------------------------------------------
+    // INICIO / FINAL DE PARTES
+    // ------------------------------------------------------------
+
+    void iniciarPartido() {
+        goles[0] = goles[1] = 0;
+        faltas[0] = faltas[1] = 0;
+        amarillas[0] = amarillas[1] = 0;
+        rojas[0] = rojas[1] = 0;
+        for (Jugador p : jugadores) {
+            p.activo = true;
+            p.amarillas = 0;
+        }
+        parte = 1;
+        invertido = false;
+        framesParte = 0;
+        tiempoExtra = 1 + random.nextInt(4);
+        recolocarInicio(0);
+        estado = JUGANDO;
+        mostrar("¡Comienza el partido!", 120);
+    }
+
+    void segundaParte() {
+        parte = 2;
+        invertido = true;
+        framesParte = 0;
+        tiempoExtra = 1 + random.nextInt(4);
+        recolocarInicio(1);
+        estado = JUGANDO;
+        mostrar("¡Comienza la segunda parte!", 120);
+    }
+
+    void comprobarFinParte() {
+        if (framesParte >= (45 + tiempoExtra) * FRAMES_POR_MINUTO) {
+            saqueActivo = false;
+            poseedor = null;
+            estado = (parte == 1) ? DESCANSO : FINAL;
+        }
+    }
+
+    // Todos a su sitio y saque de centro
+    void recolocarInicio(int equipoSaca) {
+        for (Jugador p : jugadores) {
+            double dir = dirAtaque(p.equipo);
+            double f = Math.min(p.fx, 0.38);
+            p.x = (dir > 0) ? IZQ + f * LARGO : DER - f * LARGO;
+            p.y = ARR + p.fy * ANCHO_CAMPO;
+            p.dx = dir;
+            p.dy = 0;
+            p.cooldown = 0;
+            p.timerAccion = 0;
+        }
+        Jugador t = delantero(equipoSaca);
+        prepararSaque("centro", equipoSaca, CX, CY, t);
+    }
+
+    // ------------------------------------------------------------
+    // UTILIDADES
+    // ------------------------------------------------------------
+
+    // +1 si el equipo ataca hacia la derecha, -1 hacia la izquierda
+    int dirAtaque(int equipo) {
+        if (equipo == 0) return invertido ? -1 : 1;
+        return invertido ? 1 : -1;
+    }
+
+    // Equipo que ataca hacia el lado indicado (+1 derecha, -1 izquierda)
+    int equipoQueAtaca(int lado) {
+        return (dirAtaque(0) == lado) ? 0 : 1;
+    }
+
+    String nombreEquipo(int eq) {
+        return eq == 0 ? "AZULES" : "ROJOS";
+    }
+
+    double clamp(double v, double min, double max) {
+        return Math.max(min, Math.min(max, v));
+    }
+
+    double normalizar(double a) {
+        while (a > Math.PI) a -= 2 * Math.PI;
+        while (a < -Math.PI) a += 2 * Math.PI;
+        return a;
+    }
+
+    double dist(Jugador a, Jugador b) {
+        return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    void mostrar(String texto, int frames) {
+        mensaje = texto;
+        timerMensaje = frames;
+    }
+
+    Jugador masCercano(int equipo, double x, double y, boolean conPortero, Jugador excluido) {
+        Jugador mejor = null;
+        double mejorD = 1e9;
+        for (Jugador p : jugadores) {
+            if (!p.activo || p.equipo != equipo || p == excluido) continue;
+            if (!conPortero && p.rol == PORTERO) continue;
+            double d = Math.hypot(p.x - x, p.y - y);
+            if (d < mejorD) {
+                mejorD = d;
+                mejor = p;
+            }
+        }
+        return mejor;
+    }
+
+    Jugador delantero(int equipo) {
+        for (Jugador p : jugadores) {
+            if (p.activo && p.equipo == equipo && p.rol == DELANTERO) return p;
+        }
+        return masCercano(equipo, CX, CY, false, null);
+    }
+
+    Jugador portero(int equipo) {
+        for (Jugador p : jugadores) {
+            if (p.equipo == equipo && p.rol == PORTERO) return p;
+        }
+        return null;
+    }
+
+    double distanciaRival(Jugador p) {
+        double mejor = 1e9;
+        for (Jugador o : jugadores) {
+            if (!o.activo || o.equipo == p.equipo) continue;
+            mejor = Math.min(mejor, Math.hypot(o.x - p.x, o.y - p.y));
+        }
+        return mejor;
+    }
+
+    // ------------------------------------------------------------
+    // BUCLE PRINCIPAL
+    // ------------------------------------------------------------
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        if (timerMensaje > 0) timerMensaje--;
+
+        if (estado == JUGANDO && !pausa) {
+            actualizarJuego();
+        } else if (estado == GOL) {
+            timerEstado--;
+            if (timerEstado <= 0) {
+                recolocarInicio(1 - equipoGol);
+                estado = JUGANDO;
+            }
+        }
+        animacion();
+        actualizarCamara();
+        repaint();
+    }
+
+    void actualizarJuego() {
+        framesParte++;
+        actualizarControl();
+        actualizarSaque();
+        guardarPosiciones();
+        actualizarJugadores();
+        separarJugadores();
+        aplicarReglasSaque();
+        limitarJugadores();
+        calcularVelocidades();
+        actualizarBalon();
+        resolverContactoBalon();
+        resolverEntradas();
+        comprobarBalonFuera();
+        if (estado == JUGANDO) comprobarFinParte();
+    }
+
+    // ------------------------------------------------------------
+    // CONTROL DEL USUARIO
+    // ------------------------------------------------------------
+
+    void actualizarControl() {
+        if (demo) {
+            controlado = null;
+            return;
+        }
+        Jugador candidato;
+        if (saqueActivo && sacador != null && sacador.equipo == 0 && sacador.rol != PORTERO) {
+            candidato = sacador;
+        } else if (poseedor != null && poseedor.equipo == 0 && poseedor.rol != PORTERO) {
+            candidato = poseedor;
+        } else {
+            candidato = masCercano(0, balon.x, balon.y, false, null);
+        }
+        if (candidato == null) return;
+
+        if (controlado == null || !controlado.activo || candidato == poseedor
+                || (saqueActivo && candidato == sacador)) {
+            controlado = candidato;
+        } else {
+            double dc = Math.hypot(candidato.x - balon.x, candidato.y - balon.y);
+            double da = Math.hypot(controlado.x - balon.x, controlado.y - balon.y);
+            if (dc + 30 < da) controlado = candidato;
+        }
+    }
+
+    void moverUsuario(Jugador p) {
+        double mx = 0, my = 0;
+        if (izq) mx -= 1;
+        if (der) mx += 1;
+        if (arr) my -= 1;
+        if (aba) my += 1;
+        if (mx != 0 || my != 0) {
+            double d = Math.hypot(mx, my);
+            mx /= d;
+            my /= d;
+            double v = (p == poseedor) ? 2.5 : 2.8;
+            p.x += mx * v;
+            p.y += my * v;
+            p.dx = mx;
+            p.dy = my;
+        }
+    }
+
+    // Tecla Z: pase hacia el compañero que está en la dirección en la que miras
+    void pasarUsuario(Jugador p) {
+        Jugador mejor = null;
+        double mejorPuntos = -1e9;
+        for (Jugador q : jugadores) {
+            if (!q.activo || q.equipo != p.equipo || q == p) continue;
+            double d = dist(p, q);
+            if (d < 40 || d > 550) continue;
+            double cos = ((q.x - p.x) * p.dx + (q.y - p.y) * p.dy) / d;
+            if (cos < 0.6) continue;
+            double puntos = cos * 100 - d * 0.05;
+            if (puntos > mejorPuntos) {
+                mejorPuntos = puntos;
+                mejor = q;
+            }
+        }
+        if (mejor != null) {
+            patear(p, mejor.x, mejor.y, potenciaPase(dist(p, mejor)));
+        } else {
+            patear(p, p.x + p.dx * 100, p.y + p.dy * 100, 7);
+        }
+    }
+
+    // Barra espaciadora: tiro
+    void tirarUsuario(Jugador p) {
+        double dir = dirAtaque(p.equipo);
+        double golX = dir > 0 ? DER : IZQ;
+        double dGol = Math.hypot(golX - p.x, CY - p.y);
+        double angGol = Math.atan2(CY - p.y, golX - p.x);
+        double angMira = Math.atan2(p.dy, p.dx);
+        double diff = Math.abs(normalizar(angGol - angMira));
+
+        if (dGol < 420 && diff < 0.8) {
+            double ty = CY + (random.nextDouble() - 0.5) * (PORTERIA + 20);
+            patear(p, golX, ty, 12.5);
+        } else {
+            patear(p, p.x + p.dx * 100, p.y + p.dy * 100, 12);
+        }
+    }
+
+    // ------------------------------------------------------------
+    // INTELIGENCIA ARTIFICIAL
+    // ------------------------------------------------------------
+
+    void actualizarJugadores() {
+        // Los 2 jugadores de campo más cercanos al balón de cada equipo
+        Jugador[][] perseguidores = new Jugador[2][2];
+        for (int eq = 0; eq < 2; eq++) {
+            Jugador a = masCercano(eq, balon.x, balon.y, false, null);
+            Jugador b = masCercano(eq, balon.x, balon.y, false, a);
+            perseguidores[eq][0] = a;
+            perseguidores[eq][1] = b;
+        }
+
+        for (Jugador p : jugadores) {
+            if (!p.activo) continue;
+            if (p.cooldown > 0) p.cooldown--;
+
+            if (saqueActivo && p == sacador) {
+                continue;                        // el que saca se queda quieto
+            }
+            if (p == controlado) {
+                moverUsuario(p);
+            } else if (p == poseedor) {
+                iaPoseedor(p);
+            } else {
+                iaSinBalon(p, perseguidores[p.equipo]);
+            }
+        }
+    }
+
+    void moverHacia(Jugador p, double tx, double ty, double v) {
+        double vx = tx - p.x;
+        double vy = ty - p.y;
+        double d = Math.hypot(vx, vy);
+        if (d > 1.5) {
+            double paso = Math.min(v, d);
+            p.x += vx / d * paso;
+            p.y += vy / d * paso;
+            p.dx = vx / d;
+            p.dy = vy / d;
+        }
+    }
+
+    // El jugador que lleva el balón (controlado por la CPU)
+    void iaPoseedor(Jugador p) {
+        double dir = dirAtaque(p.equipo);
+        double golX = dir > 0 ? DER : IZQ;
+
+        // El portero espera un poco y saca de puerta
+        if (p.rol == PORTERO) {
+            p.timerAccion--;
+            if (p.timerAccion <= 0) {
+                pasarIA(p, 150);
+            }
+            return;
+        }
+
+        // Avanza hacia la portería rival esquivando rivales cercanos
+        double vx = dir;
+        double vy = (CY - p.y) / 400.0;
+        for (Jugador o : jugadores) {
+            if (!o.activo || o.equipo == p.equipo) continue;
+            double d = dist(p, o);
+            if (d < 70 && (o.x - p.x) * dir > -10) {
+                vy += (p.y - o.y) / (d + 1) * 1.2;
+            }
+        }
+        moverHacia(p, p.x + vx * 50, p.y + vy * 50, 2.15);
+
+        // Cada cierto tiempo decide: tirar, pasar o seguir corriendo
+        p.timerAccion--;
+        if (p.timerAccion <= 0) {
+            double dGol = Math.hypot(golX - p.x, CY - p.y);
+            boolean rivalCerca = distanciaRival(p) < 45;
+            if (dGol < 260 && random.nextDouble() < 0.75) {
+                double ty = CY + (random.nextDouble() - 0.5) * (PORTERIA + 50);
+                patear(p, golX, ty, 11.5 + random.nextDouble() * 1.5);
+            } else if (rivalCerca || random.nextDouble() < 0.3) {
+                pasarIA(p, 70);
+            } else {
+                p.timerAccion = 12 + random.nextInt(25);
+            }
+        }
+    }
+
+    // Los jugadores sin balón: portero, perseguidores y posicionamiento táctico
+    void iaSinBalon(Jugador p, Jugador[] perseguidores) {
+        double dir = dirAtaque(p.equipo);
+        boolean miEquipoTieneBalon = poseedor != null && poseedor.equipo == p.equipo;
+
+        // ----- PORTERO -----
+        if (p.rol == PORTERO) {
+            double lineaX = dir > 0 ? IZQ + 22 : DER - 22;
+            double golPropioX = dir > 0 ? IZQ : DER;
+            boolean balonEnMiArea = Math.abs(balon.x - golPropioX) < 140
+                    && Math.abs(balon.y - CY) < AREA_ANCHO / 2.0;
+            double dBalon = Math.hypot(balon.x - p.x, balon.y - p.y);
+            double velBalon = Math.hypot(balon.vx, balon.vy);
+
+            if (poseedor == null && balonEnMiArea && dBalon < 120 && velBalon < 6) {
+                moverHacia(p, balon.x, balon.y, 2.4);       // sale a por el balón
+            } else {
+                double ty = clamp(balon.y, CY - 55, CY + 55);
+                if (poseedor == null && velBalon > 3 && balon.vx * dir < 0) {
+                    double t = (lineaX - balon.x) / balon.vx;   // el balón viene hacia mi portería
+                    if (t > 0 && t < 80) {
+                        ty = clamp(balon.y + balon.vy * t, CY - 60, CY + 60);
+                    }
+                }
+                moverHacia(p, lineaX, ty, 3.0);
+            }
+            return;
+        }
+
+        // ----- PERSEGUIR EL BALÓN -----
+        boolean persigo = !miEquipoTieneBalon && (p == perseguidores[0] || p == perseguidores[1]);
+        if (persigo) {
+            moverHacia(p, balon.x, balon.y, 2.45);
+            return;
+        }
+
+        // ----- POSICIÓN TÁCTICA -----
+        double baseX = (dir > 0) ? IZQ + p.fx * LARGO : DER - p.fx * LARGO;
+        double baseY = ARR + p.fy * ANCHO_CAMPO;
+        baseX += (balon.x - CX) * 0.45;       // el equipo se desplaza con el balón
+        baseY += (balon.y - CY) * 0.25;
+        if (miEquipoTieneBalon && p.rol >= MEDIO) baseX += dir * 70;     // suben a atacar
+        if (poseedor != null && !miEquipoTieneBalon && p.rol >= MEDIO) baseX -= dir * 30;  // se repliegan
+        baseX = clamp(baseX, IZQ + 30, DER - 30);
+        baseY = clamp(baseY, ARR + 20, ABA - 20);
+        moverHacia(p, baseX, baseY, 2.1);
+    }
+
+    double potenciaPase(double d) {
+        return clamp(4.5 + d * 0.012, 5.5, 11);
+    }
+
+    // Pase de la CPU al mejor compañero
+    void pasarIA(Jugador p, double minDist) {
+        Jugador q = mejorPase(p, minDist);
+        if (q == null) q = mejorPase(p, 0);
+        if (q != null) {
+            patear(p, q.x, q.y, potenciaPase(dist(p, q)));
+        } else {
+            patear(p, p.x + dirAtaque(p.equipo) * 200, p.y, 7);
+        }
+    }
+
+    // Elige al compañero mejor situado (libre de rivales, adelantado y no muy lejos)
+    Jugador mejorPase(Jugador p, double minDist) {
+        Jugador mejor = null;
+        double mejorPuntos = -1e9;
+        double dir = dirAtaque(p.equipo);
+        for (Jugador q : jugadores) {
+            if (!q.activo || q.equipo != p.equipo || q == p) continue;
+            double d = dist(p, q);
+            if (d < minDist || d > 450) continue;
+            double libre = Math.min(distanciaRival(q), 100);
+            double avance = (q.x - p.x) * dir;
+            double puntos = libre + avance * 0.4 - d * 0.15 + random.nextDouble() * 20;
+            if (q.rol == PORTERO && p.rol != PORTERO) puntos -= 80;
+            if (puntos > mejorPuntos) {
+                mejorPuntos = puntos;
+                mejor = q;
+            }
+        }
+        return mejor;
+    }
+
+    // ------------------------------------------------------------
+    // FÍSICA: JUGADORES Y BALÓN
+    // ------------------------------------------------------------
+
+    void separarJugadores() {
+        for (int i = 0; i < jugadores.length; i++) {
+            Jugador a = jugadores[i];
+            if (!a.activo) continue;
+            for (int j = i + 1; j < jugadores.length; j++) {
+                Jugador b = jugadores[j];
+                if (!b.activo) continue;
+                double d = dist(a, b);
+                if (d < 18 && d > 0.001) {
+                    double push = (18 - d) * 0.25 / d;
+                    double ox = (a.x - b.x) * push;
+                    double oy = (a.y - b.y) * push;
+                    a.x += ox;
+                    a.y += oy;
+                    b.x -= ox;
+                    b.y -= oy;
+                }
+            }
+        }
+    }
+
+    void limitarJugadores() {
+        for (Jugador p : jugadores) {
+            if (!p.activo) continue;
+            if (saqueActivo && p == sacador) continue;
+            p.x = clamp(p.x, IZQ + 4, DER - 4);
+            p.y = clamp(p.y, ARR + 4, ABA - 4);
+        }
+    }
+
+    void actualizarBalon() {
+        if (poseedor != null) {
+            balon.x = poseedor.x + poseedor.dx * 13;
+            balon.y = poseedor.y + poseedor.dy * 13;
+            balon.vx = 0;
+            balon.vy = 0;
+            balon.z = 0;
+            balon.vz = 0;
+        } else {
+            balon.x += balon.vx;
+            balon.y += balon.vy;
+            // altura: gravedad y rebote
+            balon.z += balon.vz;
+            balon.vz -= 0.35;
+            if (balon.z <= 0) {
+                balon.z = 0;
+                balon.vz = -balon.vz * 0.55;
+                if (balon.vz < 1) balon.vz = 0;
+            }
+            balon.vx *= 0.985;
+            balon.vy *= 0.985;
+            if (Math.hypot(balon.vx, balon.vy) < 0.08) {
+                balon.vx = 0;
+                balon.vy = 0;
+            }
+        }
+    }
+
+    // Golpea el balón hacia (tx, ty) con la potencia indicada
+    void patear(Jugador p, double tx, double ty, double pot) {
+        double vx = tx - p.x;
+        double vy = ty - p.y;
+        double d = Math.hypot(vx, vy);
+        if (d < 1) {
+            vx = p.dx;
+            vy = p.dy;
+            d = 1;
+        }
+        vx /= d;
+        vy /= d;
+
+        balon.x = p.x + vx * 16;
+        balon.y = p.y + vy * 16;
+        if (saqueActivo) {      // que no salga fuera por estar sacando desde la línea
+            balon.x = clamp(balon.x, IZQ + 1, DER - 1);
+            balon.y = clamp(balon.y, ARR + 1, ABA - 1);
+        }
+        balon.vx = vx * pot;
+        balon.vy = vy * pot;
+        balon.z = 0;
+        balon.vz = (pot > 10.5) ? random.nextDouble() * 5 : pot * 0.12;   // los tiros pueden salir altos
+        poseedor = null;
+        p.cooldown = 25;
+        p.dx = vx;
+        p.dy = vy;
+        ultimoToque = p.equipo;
+        saqueActivo = false;
+    }
+
+    // ¿Alguien coge el balón suelto?
+    void resolverContactoBalon() {
+        if (poseedor != null) return;
+
+        Jugador mejor = null;
+        double mejorD = 1e9;
+        for (Jugador q : jugadores) {
+            if (!q.activo || q.cooldown > 0) continue;
+            double radio = (q.rol == PORTERO) ? 20 : 13;
+            if (balon.z > ((q.rol == PORTERO) ? 38 : 24)) continue;   // balón demasiado alto
+            double d = Math.hypot(q.x - balon.x, q.y - balon.y);
+            if (d < radio && d < mejorD) {
+                mejorD = d;
+                mejor = q;
+            }
+        }
+        if (mejor == null) return;
+
+        double vel = Math.hypot(balon.vx, balon.vy);
+        double prob;
+        if (mejor.rol == PORTERO) prob = 0.7;
+        else prob = (vel < 5) ? 1.0 : 0.5;
+
+        if (random.nextDouble() < prob) {
+            poseedor = mejor;
+            ultimoToque = mejor.equipo;
+            mejor.timerAccion = (mejor.rol == PORTERO) ? 70 : 25;
+            balon.vx = 0;
+            balon.vy = 0;
+        } else if (mejor.rol == PORTERO) {
+            // el portero rechaza el balón
+            balon.vx = -balon.vx * 0.4;
+            balon.vy += (random.nextDouble() - 0.5) * 6;
+            mejor.cooldown = 15;
+            mostrar("¡Paradón del portero!", 60);
+        }
+    }
+
+    // Entradas: el defensor intenta robar el balón (puede hacer falta)
+    void resolverEntradas() {
+        if (poseedor == null || saqueActivo) return;
+        Jugador o = poseedor;
+        if (o.rol == PORTERO) return;
+
+        for (Jugador q : jugadores) {
+            if (!q.activo || q.equipo == o.equipo || q.cooldown > 0) continue;
+            if (dist(q, o) < 17) {
+                double prob = (q == controlado && teclaEntrada) ? 0.10 : 0.02;
+                if (random.nextDouble() < prob) {
+                    entrada(q, o);
+                    break;
+                }
+            }
+        }
+    }
+
+    void entrada(Jugador q, Jugador o) {
+        if (random.nextDouble() < 0.18) {
+            cometerFalta(q, o);
+        } else {
+            poseedor = q;
+            ultimoToque = q.equipo;
+            q.timerAccion = 25;
+            o.cooldown = 45;
+        }
+    }
+
+    // ------------------------------------------------------------
+    // REGLAS: faltas, tarjetas, penaltis, saques, goles
+    // ------------------------------------------------------------
+
+    void cometerFalta(Jugador q, Jugador o) {
+        faltas[q.equipo]++;
+        String txt = "Falta de " + nombreEquipo(q.equipo);
+
+        double r = random.nextDouble();
+        if (r < 0.04) {
+            q.activo = false;
+            rojas[q.equipo]++;
+            txt += ": ¡ROJA directa!";
+        } else if (r < 0.30) {
+            q.amarillas++;
+            amarillas[q.equipo]++;
+            txt += ": tarjeta amarilla";
+            if (q.amarillas >= 2) {
+                q.activo = false;
+                rojas[q.equipo]++;
+                txt += " y roja por doble amarilla";
+            }
+        }
+
+        int eqFalta = o.equipo;
+        double golPropioX = dirAtaque(q.equipo) > 0 ? IZQ : DER;
+        boolean enArea = Math.abs(o.x - golPropioX) < AREA_FONDO
+                && Math.abs(o.y - CY) < AREA_ANCHO / 2.0;
+
+        if (enArea) {
+            double penX = golPropioX + dirAtaque(q.equipo) * PENALTI_DIST;
+            Jugador t = delantero(eqFalta);
+            if (t == null) t = o;
+            mostrar(txt + " - ¡PENALTI!", 150);
+            prepararSaque("penalti", eqFalta, penX, CY, t);
+        } else {
+            double fx = clamp(o.x, IZQ + 15, DER - 15);
+            double fy = clamp(o.y, ARR + 15, ABA - 15);
+            mostrar(txt + " - tiro libre", 150);
+            prepararSaque("falta", eqFalta, fx, fy, o);
+        }
+    }
+
+    // Prepara un saque: coloca el balón y al jugador que saca
+    void prepararSaque(String tipo, int eq, double bx, double by, Jugador taker) {
+        saqueActivo = true;
+        tipoSaque = tipo;
+        equipoSaque = eq;
+        sacador = taker;
+        spotX = bx;
+        spotY = by;
+        retrasoSaque = tipo.equals("penalti") ? 100 : 60;
+
+        switch (tipo) {
+            case "banda":   distLibre = 50;  break;
+            case "corner":  distLibre = 90;  break;
+            case "falta":   distLibre = 90;  break;
+            case "penalti": distLibre = 130; break;
+            case "puerta":  distLibre = 190; break;
+            default:        distLibre = 95;  break;
+        }
+
+        // Hacia dónde mira el que saca
+        double dir = dirAtaque(eq);
+        double dx, dy;
+        if (tipo.equals("banda")) {
+            dx = 0;
+            dy = (by < CY) ? 1 : -1;
+        } else if (tipo.equals("corner")) {
+            dx = -dir;
+            dy = (by < CY) ? 1 : -1;
+            double d = Math.hypot(dx, dy);
+            dx /= d;
+            dy /= d;
+        } else {
+            dx = dir;
+            dy = 0;
+        }
+        taker.dx = dx;
+        taker.dy = dy;
+        taker.x = bx - dx * 13;
+        taker.y = by - dy * 13;
+        taker.cooldown = 0;
+
+        poseedor = taker;
+        ultimoToque = eq;
+        balon.x = bx;
+        balon.y = by;
+        balon.vx = 0;
+        balon.vy = 0;
+    }
+
+    void actualizarSaque() {
+        if (!saqueActivo) return;
+        if (sacador == null || !sacador.activo) {
+            saqueActivo = false;
+            return;
+        }
+        retrasoSaque--;
+        boolean usuario = (sacador == controlado && !demo);
+        if (!usuario && retrasoSaque <= 0) {
+            ejecutarSaque();
+        } else if (usuario && retrasoSaque < -240) {
+            ejecutarSaque();      // si tardas mucho, saca la CPU por ti
+        }
+    }
+
+    void ejecutarSaque() {
+        Jugador p = sacador;
+        double dir = dirAtaque(p.equipo);
+        double golX = dir > 0 ? DER : IZQ;
+
+        switch (tipoSaque) {
+            case "penalti":
+                patear(p, golX, CY + (random.nextDouble() - 0.5) * (PORTERIA - 30), 12.5);
+                break;
+            case "corner":
+                patear(p, golX - dir * 90, CY + (random.nextDouble() - 0.5) * 100, 9);
+                break;
+            case "falta":
+                if (Math.hypot(golX - p.x, CY - p.y) < 300) {
+                    patear(p, golX, CY + (random.nextDouble() - 0.5) * (PORTERIA + 10), 12);
+                } else {
+                    pasarIA(p, 60);
+                }
+                break;
+            case "puerta":
+                pasarIA(p, 200);
+                break;
+            default:
+                pasarIA(p, 40);
+                break;
+        }
+    }
+
+    // Los rivales deben respetar la distancia en los saques
+    void aplicarReglasSaque() {
+        if (!saqueActivo) return;
+        for (Jugador p : jugadores) {
+            if (!p.activo || p == sacador) continue;
+
+            boolean afectado;
+            if (tipoSaque.equals("penalti")) {
+                afectado = !(p.rol == PORTERO && p.equipo != equipoSaque);
+            } else {
+                afectado = p.equipo != equipoSaque;
+            }
+            if (!afectado) continue;
+
+            double d = Math.hypot(p.x - spotX, p.y - spotY);
+            if (d < distLibre) {
+                if (d < 0.01) {
+                    p.x = spotX + distLibre;
+                } else {
+                    p.x = spotX + (p.x - spotX) / d * distLibre;
+                    p.y = spotY + (p.y - spotY) / d * distLibre;
+                }
+            }
+        }
+    }
+
+    // Balón fuera del campo: banda, córner, saque de puerta o gol
+    void comprobarBalonFuera() {
+        if (poseedor != null || estado != JUGANDO) return;
+
+        if (balon.x < IZQ || balon.x > DER) {
+            boolean izquierda = balon.x < IZQ;
+
+            if (Math.abs(balon.y - CY) < PORTERIA / 2.0 && balon.z < 30) {
+                gol(equipoQueAtaca(izquierda ? -1 : 1));
+                return;
+            }
+
+            int eqAtaca = equipoQueAtaca(izquierda ? -1 : 1);
+            if (ultimoToque == eqAtaca) {
+                // lo tocó el atacante -> saque de puerta
+                int eqDef = 1 - eqAtaca;
+                Jugador p = portero(eqDef);
+                prepararSaque("puerta", eqDef, izquierda ? IZQ + 50 : DER - 50, CY, p);
+                mostrar("Saque de puerta", 90);
+            } else {
+                // lo tocó el defensor -> córner
+                double by = (balon.y < CY) ? ARR : ABA;
+                Jugador p = masCercano(eqAtaca, izquierda ? IZQ : DER, by, false, null);
+                prepararSaque("corner", eqAtaca, izquierda ? IZQ : DER, by, p);
+                mostrar("Saque de esquina", 90);
+            }
+        } else if (balon.y < ARR || balon.y > ABA) {
+            int eq = 1 - ultimoToque;
+            double by = (balon.y < ARR) ? ARR : ABA;
+            double bx = clamp(balon.x, IZQ + 5, DER - 5);
+            Jugador p = masCercano(eq, bx, by, false, null);
+            prepararSaque("banda", eq, bx, by, p);
+            mostrar("Saque de banda", 90);
+        }
+    }
+
+    void gol(int equipo) {
+        goles[equipo]++;
+        equipoGol = equipo;
+        estado = GOL;
+        timerEstado = 200;
+        saqueActivo = false;
+        poseedor = null;
+        balon.x = clamp(balon.x, IZQ - 22, DER + 22);
+        balon.vx = 0;
+        balon.vy = 0;
+        mostrar("¡GOOOL de " + nombreEquipo(equipo) + "!", 200);
+    }
+
+    // ------------------------------------------------------------
+    // DIBUJO
+    // ------------------------------------------------------------
+
+    // ------------------------------------------------------------
+    // CÁMARA 3D (perspectiva)
+    // ------------------------------------------------------------
+    // La cámara está detrás de la banda de abajo, en alto, mirando hacia el campo
+    double camX = CX, camY = CY + 700;
+    double camZ = 450;           // altura de la cámara
+    double camAng = 0.62;        // inclinación hacia abajo (radianes)
+    double foco = 1050;          // zoom
+    static final int CENTRO_Y = 420;
+
+    double psx, psy, pesc;       // resultado de proyectar(): x, y en pantalla y escala
+    double[] viejoX = new double[22];
+    double[] viejoY = new double[22];
+    double[][] publico;
+
+    void actualizarCamara() {
+        double objX = clamp(balon.x, IZQ + 280, DER - 280);
+        camX += (objX - camX) * 0.08;
+        double objY = CY + 700 + (balon.y - CY) * 0.25;
+        camY += (objY - camY) * 0.08;
+    }
+
+    // Convierte un punto del mundo (x, y, altura z) en un punto de la pantalla
+    boolean proyectar(double x, double y, double z) {
+        double vy = y - camY;
+        double vz = z - camZ;
+        double cs = Math.cos(camAng);
+        double sn = Math.sin(camAng);
+        double prof = -vy * cs - vz * sn;       // distancia hacia delante de la cámara
+        double arriba = -vy * sn + vz * cs;     // altura en la pantalla
+        if (prof < 20) return false;
+        pesc = foco / prof;
+        psx = ANCHO / 2.0 + (x - camX) * pesc;
+        psy = CENTRO_Y - arriba * pesc;
+        return true;
+    }
+
+    // ------------------------------------------------------------
+    // ANIMACIÓN
+    // ------------------------------------------------------------
+
+    void animacion() {
+        if (estado == JUGANDO && !pausa) return;
+        for (Jugador p : jugadores) p.vel *= 0.8;
+    }
+
+    void guardarPosiciones() {
+        for (int i = 0; i < jugadores.length; i++) {
+            viejoX[i] = jugadores[i].x;
+            viejoY[i] = jugadores[i].y;
+        }
+    }
+
+    void calcularVelocidades() {
+        for (int i = 0; i < jugadores.length; i++) {
+            Jugador p = jugadores[i];
+            double d = Math.hypot(p.x - viejoX[i], p.y - viejoY[i]);
+            p.vel = p.vel * 0.7 + d * 0.3;
+            p.fase += p.vel * 0.22;
+        }
+    }
+
+    // ------------------------------------------------------------
+    // DIBUJO
+    // ------------------------------------------------------------
+
+    @Override
+    protected void paintComponent(Graphics g0) {
+        super.paintComponent(g0);
+        Graphics2D g = (Graphics2D) g0;
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+        dibujarFondo(g);
+        dibujarCampo3D(g);
+        dibujarPorteria(g, true);
+        dibujarPorteria(g, false);
+        dibujarActores(g);
+        dibujarRadar(g);
+        dibujarMarcador(g);
+        dibujarMensajes(g);
+    }
+
+    // ----- Utilidades de dibujo 3D -----
+
+    void poligono(Graphics2D g, Color c, double[][] pts) {
+        int n = pts.length;
+        int[] xs = new int[n];
+        int[] ys = new int[n];
+        for (int i = 0; i < n; i++) {
+            if (!proyectar(pts[i][0], pts[i][1], pts[i][2])) return;
+            xs[i] = (int) psx;
+            ys[i] = (int) psy;
+        }
+        g.setColor(c);
+        g.fillPolygon(xs, ys, n);
+    }
+
+    void linea(Graphics2D g, double x1, double y1, double z1, double x2, double y2, double z2) {
+        if (!proyectar(x1, y1, z1)) return;
+        double ax = psx, ay = psy;
+        if (!proyectar(x2, y2, z2)) return;
+        g.drawLine((int) ax, (int) ay, (int) psx, (int) psy);
+    }
+
+    void trazo(Graphics2D g, Color c, double ancho,
+               double x1, double y1, double z1, double x2, double y2, double z2) {
+        if (!proyectar(x1, y1, z1)) return;
+        double ax = psx, ay = psy;
+        if (!proyectar(x2, y2, z2)) return;
+        g.setColor(c);
+        g.setStroke(new BasicStroke((float) Math.max(1.0, ancho), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine((int) ax, (int) ay, (int) psx, (int) psy);
+    }
+
+    void circuloSuelo(Graphics2D g, double cx, double cy, double r, boolean relleno) {
+        int n = 16;
+        int[] xs = new int[n];
+        int[] ys = new int[n];
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / n;
+            if (!proyectar(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0)) return;
+            xs[i] = (int) psx;
+            ys[i] = (int) psy;
+        }
+        if (relleno) g.fillPolygon(xs, ys, n);
+        else g.drawPolygon(xs, ys, n);
+    }
+
+    void rectSuelo(Graphics2D g, double x, double y, double w, double h) {
+        linea(g, x, y, 0, x + w, y, 0);
+        linea(g, x + w, y, 0, x + w, y + h, 0);
+        linea(g, x + w, y + h, 0, x, y + h, 0);
+        linea(g, x, y + h, 0, x, y, 0);
+    }
+
+    double[][] crearPublico() {
+        int n = 900;
+        double[][] d = new double[n][4];
+        int[] paleta = {0xE03030, 0x3060E0, 0xF0D020, 0xFFFFFF, 0x30B050, 0xE08020};
+        for (int i = 0; i < n; i++) {
+            int fila = random.nextInt(12);
+            d[i][0] = IZQ - 110 + random.nextDouble() * (LARGO + 220);
+            d[i][1] = ARR - 40 - fila * 12.5;
+            d[i][2] = 8 + fila * 13.5;
+            d[i][3] = paleta[random.nextInt(paleta.length)];
+        }
+        return d;
+    }
+
+    // ----- Escenario -----
+
+    void dibujarFondo(Graphics2D g) {
+        // Cielo
+        g.setPaint(new GradientPaint(0, 0, new Color(10, 15, 35), 0, ALTO, new Color(45, 65, 105)));
+        g.fillRect(0, 0, ANCHO, ALTO);
+
+        // Grada
+        poligono(g, new Color(40, 40, 55), new double[][] {
+            {IZQ - 120, ARR - 30, 0}, {DER + 120, ARR - 30, 0},
+            {DER + 120, ARR - 190, 170}, {IZQ - 120, ARR - 190, 170}
+        });
+
+        // Público
+        if (publico == null) publico = crearPublico();
+        for (double[] d : publico) {
+            if (!proyectar(d[0], d[1], d[2])) continue;
+            double r = Math.max(1.5, 3.5 * pesc);
+            g.setColor(new Color((int) d[3]));
+            g.fillOval((int) (psx - r), (int) (psy - r), (int) (2 * r), (int) (2 * r));
+        }
+    }
+
+    void dibujarCampo3D(Graphics2D g) {
+        // Césped alrededor del campo
+        poligono(g, new Color(26, 90, 36), new double[][] {
+            {IZQ - 300, ARR - 30, 0}, {DER + 300, ARR - 30, 0},
+            {DER + 300, ABA + 250, 0}, {IZQ - 300, ABA + 250, 0}
+        });
+
+        // Franjas de césped
+        int franja = LARGO / 20;
+        for (int i = 0; i < 20; i++) {
+            Color c = (i % 2 == 0) ? new Color(40, 130, 50) : new Color(33, 116, 43);
+            poligono(g, c, new double[][] {
+                {IZQ + i * franja, ARR, 0}, {IZQ + (i + 1) * franja, ARR, 0},
+                {IZQ + (i + 1) * franja, ABA, 0}, {IZQ + i * franja, ABA, 0}
+            });
+        }
+
+        // Vallas publicitarias
+        Color[] vallas = {new Color(200, 30, 30), new Color(30, 70, 200), new Color(240, 200, 20), new Color(30, 160, 80)};
+        for (int i = 0; i < 10; i++) {
+            double x = IZQ + i * 100;
+            poligono(g, vallas[i % vallas.length], new double[][] {
+                {x, ARR - 12, 0}, {x + 100, ARR - 12, 0}, {x + 100, ARR - 12, 14}, {x, ARR - 12, 14}
+            });
+        }
+
+        // Líneas
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(2f));
+        rectSuelo(g, IZQ, ARR, LARGO, ANCHO_CAMPO);
+        linea(g, CX, ARR, 0, CX, ABA, 0);
+
+        int seg = 64;
+        for (int i = 0; i < seg; i++) {
+            double a1 = 2 * Math.PI * i / seg;
+            double a2 = 2 * Math.PI * (i + 1) / seg;
+            linea(g, CX + Math.cos(a1) * RADIO_CENTRO, CY + Math.sin(a1) * RADIO_CENTRO, 0,
+                     CX + Math.cos(a2) * RADIO_CENTRO, CY + Math.sin(a2) * RADIO_CENTRO, 0);
+        }
+        circuloSuelo(g, CX, CY, 3, true);
+
+        rectSuelo(g, IZQ, CY - AREA_ANCHO / 2.0, AREA_FONDO, AREA_ANCHO);
+        rectSuelo(g, DER - AREA_FONDO, CY - AREA_ANCHO / 2.0, AREA_FONDO, AREA_ANCHO);
+        rectSuelo(g, IZQ, CY - AREA_PEQ_ANCHO / 2.0, AREA_PEQ_FONDO, AREA_PEQ_ANCHO);
+        rectSuelo(g, DER - AREA_PEQ_FONDO, CY - AREA_PEQ_ANCHO / 2.0, AREA_PEQ_FONDO, AREA_PEQ_ANCHO);
+        circuloSuelo(g, IZQ + PENALTI_DIST, CY, 3, true);
+        circuloSuelo(g, DER - PENALTI_DIST, CY, 3, true);
+        g.setStroke(new BasicStroke(1f));
+    }
+
+    // Portería con palos, larguero y red
+    void dibujarPorteria(Graphics2D g, boolean izquierda) {
+        double x0 = izquierda ? IZQ : DER;
+        double x1 = izquierda ? IZQ - 24 : DER + 24;
+        double y0 = CY - PORTERIA / 2.0;
+        double y1 = CY + PORTERIA / 2.0;
+        double h = 30;
+        Color red = new Color(255, 255, 255, 55);
+
+        poligono(g, red, new double[][] {{x1, y0, 0}, {x1, y1, 0}, {x1, y1, h}, {x1, y0, h}});   // fondo
+        poligono(g, red, new double[][] {{x0, y0, h}, {x1, y0, h}, {x1, y1, h}, {x0, y1, h}});   // techo
+        poligono(g, red, new double[][] {{x0, y0, 0}, {x1, y0, 0}, {x1, y0, h}, {x0, y0, h}});   // lado
+        poligono(g, red, new double[][] {{x0, y1, 0}, {x1, y1, 0}, {x1, y1, h}, {x0, y1, h}});   // lado
+
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(3f));
+        linea(g, x0, y0, 0, x0, y0, h);
+        linea(g, x0, y1, 0, x0, y1, h);
+        linea(g, x0, y0, h, x0, y1, h);
+        g.setStroke(new BasicStroke(1f));
+    }
+
+    // ----- Jugadores y balón (ordenados de lejos a cerca) -----
+
+    void dibujarActores(Graphics2D g) {
+        // Sombras
+        g.setColor(new Color(0, 0, 0, 80));
+        for (Jugador p : jugadores) {
+            if (p.activo) circuloSuelo(g, p.x + 2, p.y + 1, 9, true);
+        }
+        g.setColor(new Color(0, 0, 0, 90));
+        circuloSuelo(g, balon.x, balon.y, 5, true);
+
+        // Orden: primero los que están más lejos de la cámara (y más pequeña)
+        Integer[] orden = new Integer[jugadores.length];
+        for (int i = 0; i < orden.length; i++) orden[i] = i;
+        Arrays.sort(orden, (a, b) -> Double.compare(jugadores[a].y, jugadores[b].y));
+
+        boolean balonDibujado = false;
+        for (int idx : orden) {
+            Jugador p = jugadores[idx];
+            if (!p.activo) continue;
+            if (!balonDibujado && balon.y <= p.y) {
+                dibujarBalon(g);
+                balonDibujado = true;
+            }
+            dibujarJugador(g, p, idx);
+        }
+        if (!balonDibujado) dibujarBalon(g);
+    }
+
+    void dibujarJugador(Graphics2D g, Jugador p, int indice) {
+        if (!proyectar(p.x, p.y, 0)) return;
+        double s = pesc;
+        if (psx < -60 || psx > ANCHO + 60) return;
+
+        Color camiseta, calcetin, pantalon;
+        if (p.equipo == 0) {
+            camiseta = (p.rol == PORTERO) ? new Color(255, 170, 0) : new Color(30, 90, 230);
+            calcetin = (p.rol == PORTERO) ? new Color(60, 60, 60) : new Color(20, 55, 170);
+        } else {
+            camiseta = (p.rol == PORTERO) ? new Color(170, 70, 210) : new Color(220, 40, 40);
+            calcetin = (p.rol == PORTERO) ? new Color(60, 60, 60) : new Color(160, 20, 20);
+        }
+        pantalon = (p.rol == PORTERO) ? new Color(30, 30, 30) : Color.WHITE;
+
+        // Carrera: las piernas y los brazos se balancean
+        double amp = 5 * Math.min(1.0, p.vel / 1.5);
+        double sw = Math.sin(p.fase) * amp;
+        double lx = -p.dy * 2.5;
+        double ly = p.dx * 2.5;
+
+        // Piernas
+        trazo(g, calcetin, 3.8 * s, p.x + lx, p.y + ly, 13, p.x + lx + p.dx * sw, p.y + ly + p.dy * sw, 0);
+        trazo(g, calcetin, 3.8 * s, p.x - lx, p.y - ly, 13, p.x - lx - p.dx * sw, p.y - ly - p.dy * sw, 0);
+        // Pantalón y camiseta
+        trazo(g, pantalon, 10.5 * s, p.x, p.y, 10, p.x, p.y, 16);
+        trazo(g, camiseta, 11.5 * s, p.x, p.y, 15, p.x, p.y, 27);
+        // Brazos
+        trazo(g, camiseta, 3.5 * s, p.x + lx * 2.2, p.y + ly * 2.2, 26,
+              p.x + lx * 2.2 - p.dx * sw * 0.8, p.y + ly * 2.2 - p.dy * sw * 0.8, 16);
+        trazo(g, camiseta, 3.5 * s, p.x - lx * 2.2, p.y - ly * 2.2, 26,
+              p.x - lx * 2.2 + p.dx * sw * 0.8, p.y - ly * 2.2 + p.dy * sw * 0.8, 16);
+
+        // Cabeza con pelo
+        if (proyectar(p.x, p.y, 32.5)) {
+            double r = 4.8 * pesc;
+            int cx = (int) (psx - r);
+            int cy = (int) (psy - r);
+            int d = (int) (2 * r);
+            g.setColor(new Color(240, 195, 150));
+            g.fillOval(cx, cy, d, d);
+            Color pelo;
+            if (indice % 3 == 0) pelo = new Color(30, 20, 10);
+            else if (indice % 3 == 1) pelo = new Color(90, 55, 20);
+            else pelo = new Color(200, 170, 80);
+            g.setColor(pelo);
+            g.fillArc(cx, cy, d, d, 0, 180);
+        }
+        g.setStroke(new BasicStroke(1f));
+
+        // Jugador que manejas: anillo amarillo y flecha encima
+        if (p == controlado && estado != ESPERA) {
+            g.setColor(Color.YELLOW);
+            g.setStroke(new BasicStroke(3f));
+            circuloSuelo(g, p.x, p.y, 15, false);
+            g.setStroke(new BasicStroke(1f));
+            if (proyectar(p.x, p.y, 48)) {
+                int x = (int) psx;
+                int y = (int) psy;
+                int t = (int) Math.max(5, 6 * pesc);
+                g.fillPolygon(new int[] {x - t, x + t, x}, new int[] {y - t, y - t, y + t / 2}, 3);
+            }
+        }
+    }
+
+    void dibujarBalon(Graphics2D g) {
+        if (!proyectar(balon.x, balon.y, balon.z + 5)) return;
+        double r = Math.max(3, 5.5 * pesc);
+        int x = (int) (psx - r);
+        int y = (int) (psy - r);
+        int d = (int) (2 * r);
+        g.setColor(Color.WHITE);
+        g.fillOval(x, y, d, d);
+        g.setColor(Color.BLACK);
+        g.setStroke(new BasicStroke(1f));
+        g.drawOval(x, y, d, d);
+        int c = (int) (r * 0.7);
+        g.fillOval((int) (psx - c / 2.0), (int) (psy - c / 2.0), c, c);
+    }
+
+    // Minimapa (radar) abajo a la izquierda
+    void dibujarRadar(Graphics2D g) {
+        int rx = 20, ry = 555, rw = 220, rh = 130;
+        g.setColor(new Color(0, 0, 0, 140));
+        g.fillRect(rx - 4, ry - 4, rw + 8, rh + 8);
+        g.setColor(new Color(30, 110, 40, 220));
+        g.fillRect(rx, ry, rw, rh);
+        g.setColor(Color.WHITE);
+        g.drawRect(rx, ry, rw, rh);
+        g.drawLine(rx + rw / 2, ry, rx + rw / 2, ry + rh);
+
+        for (Jugador p : jugadores) {
+            if (!p.activo) continue;
+            int x = rx + (int) ((p.x - IZQ) / LARGO * rw);
+            int y = ry + (int) ((p.y - ARR) / ANCHO_CAMPO * rh);
+            g.setColor(p.equipo == 0 ? new Color(70, 130, 255) : new Color(255, 70, 70));
+            g.fillOval(x - 3, y - 3, 7, 7);
+            if (p == controlado) {
+                g.setColor(Color.YELLOW);
+                g.drawOval(x - 5, y - 5, 11, 11);
+            }
+        }
+        int bx = rx + (int) ((balon.x - IZQ) / LARGO * rw);
+        int by = ry + (int) ((balon.y - ARR) / ANCHO_CAMPO * rh);
+        g.setColor(Color.WHITE);
+        g.fillOval(bx - 3, by - 3, 6, 6);
+    }
+
+    String textoReloj() {
+        int min = framesParte / FRAMES_POR_MINUTO;
+        int base = (parte == 1) ? 0 : 45;
+        if (min < 45) return (base + min) + "'";
+        return (base + 45) + "+" + (min - 45) + "'";
+    }
+
+    void dibujarMarcador(Graphics2D g) {
+        g.setColor(new Color(15, 15, 20));
+        g.fillRect(0, 0, ANCHO, 80);
+
+        // Nombres y marcador
+        g.setFont(new Font("Arial", Font.BOLD, 30));
+        g.setColor(new Color(90, 150, 255));
+        g.drawString("AZULES", 330, 50);
+        g.setColor(new Color(255, 90, 90));
+        centrarDerecha(g, "ROJOS", 770, 50);
+
+        g.setColor(Color.WHITE);
+        g.setFont(new Font("Arial", Font.BOLD, 44));
+        centrar(g, goles[0] + " - " + goles[1], CX, 52);
+
+        // Reloj
+        g.setFont(new Font("Arial", Font.BOLD, 20));
+        g.setColor(Color.YELLOW);
+        String reloj = (estado == ESPERA) ? "" : textoReloj() + "  (" + parte + "ª parte)";
+        if (estado == DESCANSO) reloj = "DESCANSO";
+        if (estado == FINAL) reloj = "FINAL";
+        centrar(g, reloj, CX, 74);
+
+        // Estadísticas
+        g.setFont(new Font("Arial", Font.PLAIN, 14));
+        g.setColor(Color.LIGHT_GRAY);
+        g.drawString("Faltas: " + faltas[0] + " - " + faltas[1], 20, 25);
+        g.drawString("Amarillas: " + amarillas[0] + " - " + amarillas[1], 20, 45);
+        g.drawString("Rojas: " + rojas[0] + " - " + rojas[1], 20, 65);
+
+        g.setColor(new Color(0, 0, 0, 150));
+        g.fillRect(0, 694, ANCHO, 26);
+        g.setColor(Color.LIGHT_GRAY);
+        centrar(g, "Flechas: mover   |   Z: pase   |   ESPACIO: tiro   |   X: entrada   |   D: modo demo   |   P: pausa", CX, 710);
+        g.setColor(Color.ORANGE);
+        g.setFont(new Font("Arial", Font.BOLD, 16));
+        if (demo) g.drawString("MODO DEMO (juega la CPU)", 880, 30);
+        if (pausa) g.drawString("PAUSA", 880, 55);
+    }
+
+    void dibujarMensajes(Graphics2D g) {
+        if (estado == GOL) {
+            g.setColor(new Color(0, 0, 0, 140));
+            g.fillRect(0, CY - 70, ANCHO, 140);
+            g.setColor(Color.YELLOW);
+            g.setFont(new Font("Arial", Font.BOLD, 70));
+            centrar(g, "¡GOOOL!", CX, CY + 5);
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("Arial", Font.BOLD, 26));
+            centrar(g, "Marcan los " + nombreEquipo(equipoGol).toLowerCase(), CX, CY + 45);
+            return;
+        }
+
+        if (timerMensaje > 0 && estado == JUGANDO) {
+            g.setColor(new Color(0, 0, 0, 150));
+            g.fillRoundRect(CX - 330, ARR + 15, 660, 40, 20, 20);
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("Arial", Font.BOLD, 20));
+            centrar(g, mensaje, CX, ARR + 42);
+        }
+
+        if (estado == ESPERA) {
+            panel(g);
+            g.setColor(Color.YELLOW);
+            g.setFont(new Font("Arial", Font.BOLD, 46));
+            centrar(g, "FÚTBOL 3D  11 vs 11", CX, 230);
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("Arial", Font.PLAIN, 20));
+            centrar(g, "Tú llevas a los AZULES (juegas de izquierda a derecha en la 1ª parte)", CX, 290);
+            centrar(g, "Flechas: mover  |  Z: pase  |  ESPACIO: tiro  |  X: entrada (quitar el balón)", CX, 325);
+            centrar(g, "Reglas: 2 partes de 45' con tiempo añadido, saques de banda, córner y puerta,", CX, 375);
+            centrar(g, "faltas, tarjetas, penaltis, saque de centro tras gol y cambio de campo.", CX, 405);
+            centrar(g, "El tiempo va rápido: cada parte dura " + SEGUNDOS_POR_PARTE + " segundos reales.", CX, 445);
+            g.setColor(Color.GREEN);
+            g.setFont(new Font("Arial", Font.BOLD, 28));
+            centrar(g, "Pulsa ENTER para empezar (o D para ver la demo)", CX, 510);
+        } else if (estado == DESCANSO) {
+            panel(g);
+            g.setColor(Color.YELLOW);
+            g.setFont(new Font("Arial", Font.BOLD, 50));
+            centrar(g, "DESCANSO", CX, 280);
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("Arial", Font.BOLD, 40));
+            centrar(g, "AZULES " + goles[0] + " - " + goles[1] + " ROJOS", CX, 340);
+            g.setFont(new Font("Arial", Font.PLAIN, 22));
+            centrar(g, "Los equipos cambian de campo en la segunda parte", CX, 390);
+            g.setColor(Color.GREEN);
+            centrar(g, "Pulsa ENTER para empezar la segunda parte", CX, 450);
+        } else if (estado == FINAL) {
+            panel(g);
+            g.setColor(Color.YELLOW);
+            g.setFont(new Font("Arial", Font.BOLD, 50));
+            centrar(g, "FINAL DEL PARTIDO", CX, 280);
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("Arial", Font.BOLD, 40));
+            centrar(g, "AZULES " + goles[0] + " - " + goles[1] + " ROJOS", CX, 340);
+            String resultado;
+            if (goles[0] > goles[1]) resultado = "¡Ganan los AZULES!";
+            else if (goles[1] > goles[0]) resultado = "¡Ganan los ROJOS!";
+            else resultado = "Empate";
+            g.setFont(new Font("Arial", Font.BOLD, 28));
+            centrar(g, resultado, CX, 395);
+            g.setColor(Color.GREEN);
+            g.setFont(new Font("Arial", Font.PLAIN, 22));
+            centrar(g, "Pulsa ENTER para jugar otro partido", CX, 460);
+        }
+    }
+
+    void panel(Graphics2D g) {
+        g.setColor(new Color(0, 0, 0, 190));
+        g.fillRoundRect(CX - 450, 170, 900, 400, 30, 30);
+    }
+
+    void centrar(Graphics2D g, String texto, int x, int y) {
+        int w = g.getFontMetrics().stringWidth(texto);
+        g.drawString(texto, x - w / 2, y);
+    }
+
+    void centrarDerecha(Graphics2D g, String texto, int xDerecha, int y) {
+        int w = g.getFontMetrics().stringWidth(texto);
+        g.drawString(texto, xDerecha - w, y);
+    }
+
+    // ------------------------------------------------------------
+    // TECLADO
+    // ------------------------------------------------------------
+
+    @Override
+    public void keyPressed(KeyEvent e) {
+        int t = e.getKeyCode();
+        if (t == KeyEvent.VK_LEFT)  izq = true;
+        if (t == KeyEvent.VK_RIGHT) der = true;
+        if (t == KeyEvent.VK_UP)    arr = true;
+        if (t == KeyEvent.VK_DOWN)  aba = true;
+        if (t == KeyEvent.VK_X)     teclaEntrada = true;
+
+        if (t == KeyEvent.VK_P) pausa = !pausa;
+        if (t == KeyEvent.VK_D) {
+            demo = !demo;
+            if (estado == ESPERA && demo) iniciarPartido();
+        }
+
+        if (t == KeyEvent.VK_ENTER) {
+            if (estado == ESPERA || estado == FINAL) iniciarPartido();
+            else if (estado == DESCANSO) segundaParte();
+        }
+
+        // Acciones con balón
+        if (estado == JUGANDO && !demo && controlado != null && poseedor == controlado) {
+            if (t == KeyEvent.VK_Z) pasarUsuario(controlado);
+            if (t == KeyEvent.VK_SPACE) tirarUsuario(controlado);
+        }
+    }
+
+    @Override
+    public void keyReleased(KeyEvent e) {
+        int t = e.getKeyCode();
+        if (t == KeyEvent.VK_LEFT)  izq = false;
+        if (t == KeyEvent.VK_RIGHT) der = false;
+        if (t == KeyEvent.VK_UP)    arr = false;
+        if (t == KeyEvent.VK_DOWN)  aba = false;
+        if (t == KeyEvent.VK_X)     teclaEntrada = false;
+    }
+
+    @Override
+    public void keyTyped(KeyEvent e) {}
+
+    // ------------------------------------------------------------
+    // VENTANA
+    // ------------------------------------------------------------
+
+    public static void main(String[] args) {
+        JFrame ventana = new JFrame("Fútbol 3D 11 vs 11");
+        Futbol3D juego = new Futbol3D();
+        ventana.add(juego);
+        ventana.pack();
+        ventana.setResizable(false);
+        ventana.setLocationRelativeTo(null);
+        ventana.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        ventana.setVisible(true);
+        juego.requestFocusInWindow();
+    }
+}
