@@ -483,6 +483,17 @@ body {
     width: min(60%, 1200px);
 }
 
+codigo1{
+    
+}
+
+codigo2{
+
+}
+
+codigo3{
+
+}
 
 /* =====================================================
    8. MEDIA QUERIES
@@ -559,6 +570,8 @@ body {
         font-size: 24px;
     }
 }
+
+
 
 /* ----- Pizarras digitales y pantallas grandes: >= 1600px ----- */
 @media (min-width: 1600px) {
