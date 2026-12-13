@@ -276,10 +276,10 @@ body {
     background-size: 45px;
 }
 
-.section7   { background-image: url(icono_check.svg); }
-.section8   { background-image: url(icono_ventana.svg); }
-.section9   { background-image: url(icono-cuentas.svg); }
-.section9_2 { background-image: url(icono-carta.svg); }
+.section7   { background-image: url(img/icono_check.svg); }
+.section8   { background-image: url(img/icono_ventana.svg); }
+.section9   { background-image: url(img/icono-cuentas.svg); }
+.section9_2 { background-image: url(img/icono-carta.svg); }
 
 .section7 h3,
 .section8 h3,
