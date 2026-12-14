@@ -519,6 +519,16 @@ body {
     width: min(60%, 1200px);
 }
 
+#section13 p{
+    margin: 20px;
+    padding: 20px;
+    background-color: white;
+    color: #172554;
+    font-size: 20px;
+    text-align: justify;
+    border-left: 10px solid #C9A84C;
+}
+
 
 /* =====================================================
    8. MEDIA QUERIES
