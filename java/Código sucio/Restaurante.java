@@ -90,4 +90,4 @@ public class Restaurante {
 					"\nPrecio: "+precioProducto+"€\n"
 					+"Cantidad restante: "+cantidad+"\n";
 		}
-	}
+	}//fin class
