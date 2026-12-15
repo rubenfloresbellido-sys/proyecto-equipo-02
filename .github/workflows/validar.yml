@@ -17,7 +17,7 @@ jobs:
           java-version: '21'
 
       - name: Compilar el codigo sucio
-        run: javac -encoding UTF-8 -d out/sucio "java/Código Sucio"/*.java
+        run: javac -encoding UTF-8 -d out/sucio "java/Código sucio"/*.java
 
       - name: Compilar el codigo refactorizado
         run: javac -encoding UTF-8 -d out/refactorizado "java/Código Refactorizado"/*.java
