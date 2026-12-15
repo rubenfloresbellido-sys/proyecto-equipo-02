@@ -32,3 +32,28 @@ Por último, quitamos atributos innecesarios, cambiamos los ArrayList por arrays
 
 ## Evidencia del trabajo en equipo.
 
+commit 384d9b7802d3e06ee09be70c7d9c73f54f41a01a (HEAD -> main, origin/main)
+Merge: 3438e39 0e75fdb
+Author: Rubén Flores Bellido <rubenfloresbellido@gmail.com>
+Date:   Thu Dec 10 14:10:39 2026 +0100
+
+    Conserva version local
+
+commit 3438e39a3b981c8e5e9936beff49af2be6b65e25
+Author: Rubén Flores Bellido <rubenfloresbellido@gmail.com>
+Date:   Thu Dec 10 13:58:44 2026 +0100
+
+    10/12
+
+commit 0e75fdb848cf5c51d07284346bdb28dc41e73dd3
+Author: abel <hgoodg102@gmail.com>
+Date:   Thu Dec 10 13:00:50 2026 +0100
+
+    (12/10)
+
+commit cf092499f1e76a4b3f6ce253a69f683415b33277
+Author: abel <hgoodg102@gmail.com>
+Date:   Thu Dec 10 10:25:32 2026 +0100
+
+:
+
