@@ -1,0 +1,23 @@
+name: Validar Java
+
+on: [push, pull_request]
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v5
+
+      - name: Instalar Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Compilar el codigo sucio
+        run: javac -encoding UTF-8 -d out/sucio "java/Código Sucio"/*.java
+
+      - name: Compilar el codigo refactorizado
+        run: javac -encoding UTF-8 -d out/refactorizado "java/Código Refactorizado"/*.java
