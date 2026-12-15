@@ -18,6 +18,16 @@ una carta de platos con su precio.
 
 ##Mejoras realizadas en el código.
 
+Lo primero que hicimos fue poner nombres más claros. La clase Main pasó a llamarse AppRestaurante, Restaurante ahora es Plato y Cliente es ClienteRefactorizado. También cambiamos algunos métodos, como ProductoDisponible() por hayStock().
+
+Después dividimos el main, donde antes estaba casi todo, en métodos más pequeños como crearCuenta(), iniciarSesion(), hacerPedido() o mostrarTodosLosPedidos(). Así el código se lee y se corrige mucho mejor.
+
+El cambio más importante fue quitar código repetido. Antes había un switch con un caso casi igual para cada uno de los 15 platos, y ahora usamos el número que elige el cliente para localizar el plato en el array, por lo que un solo bloque sirve para todos.
+
+Además, cada clase se ocupa de lo suyo: Plato controla su propio stock y ClienteRefactorizado calcula el descuento en un método aparte.
+
+Por último, quitamos atributos innecesarios, cambiamos los ArrayList por arrays (con un límite de 50 clientes y 50 pedidos guardados por cliente) y mejoramos algunos mensajes. El funcionamiento principal del programa sigue siendo el mismo.
+
 
 
 ## Evidencia del trabajo en equipo.
