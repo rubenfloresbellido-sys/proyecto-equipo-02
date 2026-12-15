@@ -29,7 +29,6 @@ Además, cada clase se ocupa de lo suyo: Plato controla su propio stock y Client
 Por último, quitamos atributos innecesarios, cambiamos los ArrayList por arrays (con un límite de 50 clientes y 50 pedidos guardados por cliente) y mejoramos algunos mensajes. El funcionamiento principal del programa sigue siendo el mismo.
 
 
-
 ## Evidencia del trabajo en equipo.
 
 commit 384d9b7802d3e06ee09be70c7d9c73f54f41a01a (HEAD -> main, origin/main)
